@@ -120,8 +120,21 @@ STRING_OVERRIDES = {
     "offline_account_choose_skin":
         "Choose skin PNG (from Ely.by, Minecraft or any skin site)",
     "account_profile_controls_hint":
-        "Microsoft accounts work for online play. Offline accounts (addable "
-        "without signing in) can use custom skins, including Ely.by skins.",
+        "Choose a local profile without signing in. Import an Ely.by skin PNG "
+        "for an offline profile; Microsoft sign-in is optional for online play.",
+    "status_signed_out": "Offline profile ready — Microsoft sign-in is optional",
+    "status_signed_out_offline_unlocked": "Offline profile ready — choose or add an account",
+    "status_signed_in": "Active profile: %1$s",
+    "settings_account_title": "Accounts and profiles",
+    "button_sign_in": "Microsoft account (optional)",
+    "offline_account_message": "Create a local Minecraft profile with no Microsoft sign-in. You can add or switch profiles any time.",
+    "offline_accounts_dialog_summary": "Add and switch local profiles without Microsoft sign-in. Import a skin PNG for any offline profile.",
+    "offline_accounts_empty": "No local profiles yet. Add an offline profile to get started.",
+    "offline_account_delete_message": "Remove this local profile and its selected skin.",
+    "account_xbox_profile_hint": "Microsoft account is optional. Use an offline profile for local play, or add Microsoft for online services.",
+    "sign_out_confirm_message": "This removes the saved Microsoft account from this device. Local profiles remain available and do not require Microsoft sign-in.",
+    "microsoft_accounts_manage": "Manage Microsoft accounts (optional)",
+    "microsoft_accounts_title": "Microsoft accounts (optional)",
     "microsoft_login_required_offline":
         "Local and Ely.by accounts work without Microsoft sign-in.",
     "offline_account_message":
@@ -384,6 +397,13 @@ def remove_signature_check(project: pathlib.Path) -> None:
                 patched += 1
                 break
     assert patched == 1, f"expected 1 signature-check patch, got {patched}"
+    # Keep the build's own feature constants aligned with patched behavior.
+    build_config = project / "smali/ca/dnamobile/droidbridgelauncher/BuildConfig.smali"
+    if build_config.is_file():
+        text = build_config.read_text(encoding="utf-8", errors="surrogateescape")
+        text = text.replace("ALLOW_OFFLINE_PROFILE_AUTH:Z = false", "ALLOW_OFFLINE_PROFILE_AUTH:Z = true")
+        text = text.replace("LOCAL_SIGNATURE_CHECK_ENABLED:Z = true", "LOCAL_SIGNATURE_CHECK_ENABLED:Z = false")
+        build_config.write_text(text, encoding="utf-8", errors="surrogateescape")
     print("signature self-check removed: LL0/f;->x() now returns true")
 
 
@@ -481,10 +501,11 @@ def remove_entitlement_gates(project: pathlib.Path) -> None:
     Microsoft account is present. Both become immediate returns, so
     installs and launches work with offline (or Ely.by skin) accounts and
     with no account at all. Flow-selection predicates (d/e) are untouched."""
-    sigs = [
-        ".method public static M(Landroid/content/Context;Ljava/lang/String;)V",
-        ".method public static N(Landroid/content/Context;Lw0/a;)V",
-    ]
+    sigs = {
+        ".method public static M(Landroid/content/Context;Ljava/lang/String;)V": "    return-void\n",
+        ".method public static N(Landroid/content/Context;Lw0/a;)V": "    return-void\n",
+        ".method public static d(Landroid/content/Context;Lw0/a;)Z": "    const/4 v0, 0x1\n    return v0\n",
+    }
     patched = 0
     for f in sorted((project / "smali").rglob("*.smali")):
         raw = f.read_bytes().decode("utf-8", errors="surrogateescape")
@@ -496,61 +517,233 @@ def remove_entitlement_gates(project: pathlib.Path) -> None:
         while i < len(lines):
             out.append(lines[i])
             if lines[i].strip() in sigs:
+                signature = lines[i].strip()
                 i += 1
                 if i < len(lines) and lines[i].strip().startswith(".locals"):
                     out.append(lines[i])
-                    _ = i
                     i += 1
-                out.append("    return-void\n")
+                out.append(sigs[signature])
                 patched += 1
                 continue
             i += 1
         f.write_bytes("".join(out).encode("utf-8", errors="surrogateescape"))
-    assert patched == 2, f"expected M+N entitlement gates patched, got {patched}"
-    print("Microsoft entitlement gates removed: LL0/h;->M/N now return immediately")
+    assert patched == 3, f"expected M/N throws and d() trust predicate patched, got {patched}"
+    print("Microsoft gates removed: downloads/launch no-op; shared account trust predicate returns true")
 
 
-ACCOUNT_LISTENER_SMALI = r'''
-.class public Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountListener;
+ACCOUNT_MANAGER_SMALI = r'''
+.class public final Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountManagerListener;
 .super Ljava/lang/Object;
-.source "AndroidCraftAccountListener.java"
 .implements Landroid/view/View$OnClickListener;
-
 .field private final activity:Landroid/app/Activity;
-
 .method public constructor <init>(Landroid/app/Activity;)V
-    .locals 1
+    .locals 0
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
-    iput-object p1, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountListener;->activity:Landroid/app/Activity;
+    iput-object p1, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountManagerListener;->activity:Landroid/app/Activity;
     return-void
 .end method
-
 .method public onClick(Landroid/view/View;)V
-    .locals 5
-    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountListener;->activity:Landroid/app/Activity;
-    new-instance v1, Landroid/widget/EditText;
-    invoke-direct {v1, v0}, Landroid/widget/EditText;-><init>(Landroid/content/Context;)V
-    const-string v2, "Username (3-16 letters, numbers, underscores)"
-    invoke-virtual {v1, v2}, Landroid/widget/EditText;->setHint(Ljava/lang/CharSequence;)V
+    .locals 8
+    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountManagerListener;->activity:Landroid/app/Activity;
+    const-string v1, "java_launcher_accounts"
+    const/4 v2, 0x0
+    invoke-virtual {v0, v1, v2}, Landroid/app/Activity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    move-result-object v1
+    const-string v2, "androidcraft_offline_profiles"
+    const-string v3, "[]"
+    invoke-interface {v1, v2, v3}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v2
+    new-instance v3, Lorg/json/JSONArray;
+    invoke-direct {v3, v2}, Lorg/json/JSONArray;-><init>(Ljava/lang/String;)V
+    invoke-virtual {v3}, Lorg/json/JSONArray;->length()I
+    move-result v2
+    if-lez v2, :empty
+    new-array v4, v2, [Ljava/lang/String;
+    const/4 v5, 0x0
+    :loop
+    if-ge v5, v2, :show
+    invoke-virtual {v3, v5}, Lorg/json/JSONArray;->optJSONObject(I)Lorg/json/JSONObject;
+    move-result-object v6
+    const-string v7, "minecraftName"
+    invoke-virtual {v6, v7}, Lorg/json/JSONObject;->optString(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v6
+    aput-object v6, v4, v5
+    add-int/lit8 v5, v5, 0x1
+    goto :loop
+    :show
     new-instance v2, Landroid/app/AlertDialog$Builder;
     invoke-direct {v2, v0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
-    const-string v3, "Add account without Microsoft sign-in"
-    invoke-virtual {v2, v3}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
-    invoke-virtual {v2, v1}, Landroid/app/AlertDialog$Builder;->setView(Landroid/view/View;)Landroid/app/AlertDialog$Builder;
-    new-instance v3, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSaveListener;
+    const-string v5, "Account manager"
+    invoke-virtual {v2, v5}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+    new-instance v5, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSelectListener;
+    invoke-direct {v5, v0, v3}, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSelectListener;-><init>(Landroid/app/Activity;Lorg/json/JSONArray;)V
+    invoke-virtual {v2, v4, v5}, Landroid/app/AlertDialog$Builder;->setItems([Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    const-string v3, "Done"
     const/4 v4, 0x0
-    invoke-direct {v3, v0, v1, v4}, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSaveListener;-><init>(Landroid/app/Activity;Landroid/widget/EditText;Z)V
-    const-string v4, "Add local account"
-    invoke-virtual {v2, v4, v3}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
-    new-instance v3, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSaveListener;
-    const/4 v4, 0x1
-    invoke-direct {v3, v0, v1, v4}, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSaveListener;-><init>(Landroid/app/Activity;Landroid/widget/EditText;Z)V
-    const-string v4, "Add Ely.by account"
-    invoke-virtual {v2, v4, v3}, Landroid/app/AlertDialog$Builder;->setNeutralButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
-    const-string v3, "Cancel"
-    const/4 v4, 0x0
-    invoke-virtual {v2, v3, v4}, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    invoke-virtual {v2, v3, v4}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
     invoke-virtual {v2}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
+    return-void
+    :empty
+    const-string v1, "No saved offline profiles yet. Add an offline profile first."
+    const/4 v2, 0x1
+    invoke-static {v0, v1, v2}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
+    move-result-object v0
+    invoke-virtual {v0}, Landroid/widget/Toast;->show()V
+    return-void
+.end method
+'''.lstrip("\n")
+
+ACCOUNT_SELECT_SMALI = r'''
+.class public final Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSelectListener;
+.super Ljava/lang/Object;
+.implements Landroid/content/DialogInterface$OnClickListener;
+.field private final activity:Landroid/app/Activity;
+.field private final profiles:Lorg/json/JSONArray;
+.method public constructor <init>(Landroid/app/Activity;Lorg/json/JSONArray;)V
+    .locals 0
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    iput-object p1, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSelectListener;->activity:Landroid/app/Activity;
+    iput-object p2, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSelectListener;->profiles:Lorg/json/JSONArray;
+    return-void
+.end method
+.method public onClick(Landroid/content/DialogInterface;I)V
+    .locals 4
+    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSelectListener;->profiles:Lorg/json/JSONArray;
+    invoke-virtual {v0, p2}, Lorg/json/JSONArray;->optJSONObject(I)Lorg/json/JSONObject;
+    move-result-object v1
+    if-eqz v1, :done
+    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSelectListener;->activity:Landroid/app/Activity;
+    const-string v2, "java_launcher_accounts"
+    const/4 v3, 0x0
+    invoke-virtual {v0, v2, v3}, Landroid/app/Activity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    move-result-object v2
+    invoke-interface {v2}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v2
+    const-string v3, "active_account_json"
+    invoke-virtual {v1}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
+    move-result-object v1
+    invoke-interface {v2, v3, v1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    invoke-interface {v2}, Landroid/content/SharedPreferences$Editor;->commit()Z
+    invoke-virtual {v0}, Landroid/app/Activity;->recreate()V
+    :done
+    return-void
+.end method
+'''.lstrip("\n")
+
+ACCOUNT_MENU_SMALI = r'''
+.class public final Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountMenuListener;
+.super Ljava/lang/Object;
+.implements Landroid/content/DialogInterface$OnClickListener;
+.field private final activity:Landroid/app/Activity;
+.method public constructor <init>(Landroid/app/Activity;)V
+    .locals 0
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    iput-object p1, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountMenuListener;->activity:Landroid/app/Activity;
+    return-void
+.end method
+.method public onClick(Landroid/content/DialogInterface;I)V
+    .locals 2
+    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountMenuListener;->activity:Landroid/app/Activity;
+    packed-switch p2, :menu_switch
+    return-void
+    :menu_offline
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1}, Lca/dnamobile/droidbridgelauncher/MainActivity;->onAndroidCraftOfflineClick(Landroid/view/View;)V
+    return-void
+    :menu_manage
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1}, Lca/dnamobile/droidbridgelauncher/MainActivity;->onAndroidCraftManageAccountsClick(Landroid/view/View;)V
+    return-void
+    :menu_microsoft
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1}, Lca/dnamobile/droidbridgelauncher/MainActivity;->p0(Ljava/lang/Runnable;)V
+    return-void
+    :menu_ely
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1}, Lca/dnamobile/droidbridgelauncher/MainActivity;->onAndroidCraftElyByClick(Landroid/view/View;)V
+    return-void
+    :menu_switch
+    .packed-switch 0x0
+        :menu_offline
+        :menu_manage
+        :menu_microsoft
+        :menu_ely
+    .end packed-switch
+.end method
+'''.lstrip("\n")
+
+
+SKIN_IMPORT_SMALI = r'''
+.class public final Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinImport;
+.super Ljava/lang/Object;
+.method public static handle(Landroid/app/Activity;IILandroid/content/Intent;)V
+    .locals 10
+    const/16 v0, 0x2c21
+    if-ne p1, v0, :done
+    const/4 v0, -0x1
+    if-ne p2, v0, :done
+    if-eqz p3, :done
+    invoke-virtual {p3}, Landroid/content/Intent;->getData()Landroid/net/Uri;
+    move-result-object v0
+    if-eqz v0, :done
+    invoke-virtual {p0}, Landroid/app/Activity;->getFilesDir()Ljava/io/File;
+    move-result-object v1
+    new-instance v2, Ljava/io/File;
+    const-string v3, "user_skin"
+    invoke-direct {v2, v1, v3}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    invoke-virtual {v2}, Ljava/io/File;->mkdirs()Z
+    new-instance v3, Ljava/io/File;
+    const-string v4, "androidcraft_skin.png"
+    invoke-direct {v3, v2, v4}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    invoke-virtual {p0}, Landroid/app/Activity;->getContentResolver()Landroid/content/ContentResolver;
+    move-result-object v4
+    invoke-virtual {v4, v0}, Landroid/content/ContentResolver;->openInputStream(Landroid/net/Uri;)Ljava/io/InputStream;
+    move-result-object v4
+    new-instance v5, Ljava/io/FileOutputStream;
+    invoke-direct {v5, v3}, Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V
+    const/16 v6, 0x2000
+    new-array v6, v6, [B
+    :copy_loop
+    invoke-virtual {v4, v6}, Ljava/io/InputStream;->read([B)I
+    move-result v7
+    if-lez v7, :copy_done
+    const/4 v8, 0x0
+    invoke-virtual {v5, v6, v8, v7}, Ljava/io/FileOutputStream;->write([BII)V
+    goto :copy_loop
+    :copy_done
+    invoke-virtual {v4}, Ljava/io/InputStream;->close()V
+    invoke-virtual {v5}, Ljava/io/FileOutputStream;->close()V
+    const-string v1, "java_launcher_accounts"
+    const/4 v2, 0x0
+    invoke-virtual {p0, v1, v2}, Landroid/app/Activity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    move-result-object v1
+    const-string v2, "active_account_json"
+    const-string v4, "{}"
+    invoke-interface {v1, v2, v4}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v4
+    new-instance v5, Lorg/json/JSONObject;
+    invoke-direct {v5, v4}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
+    const-string v2, "offlineSkinPath"
+    invoke-virtual {v3}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
+    move-result-object v4
+    invoke-virtual {v5, v2, v4}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    const-string v2, "offlineSkinModel"
+    const-string v4, "classic"
+    invoke-virtual {v5, v2, v4}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-interface {v1}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v1
+    const-string v2, "active_account_json"
+    invoke-virtual {v5}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
+    move-result-object v4
+    invoke-interface {v1, v2, v4}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    invoke-interface {v1}, Landroid/content/SharedPreferences$Editor;->commit()Z
+    const-string v1, "Skin imported for the active offline profile."
+    const/4 v2, 0x0
+    invoke-static {p0, v1, v2}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
+    move-result-object v1
+    invoke-virtual {v1}, Landroid/widget/Toast;->show()V
+    invoke-virtual {p0}, Landroid/app/Activity;->recreate()V
+    :done
     return-void
 .end method
 '''.lstrip("\n")
@@ -643,12 +836,23 @@ def _account_save_smali() -> str:
     const/4 v5, 0x0
     invoke-virtual {{v0, v4, v5}}, Landroid/app/Activity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
     move-result-object v4
+    const-string v5, "androidcraft_offline_profiles"
+    const-string v6, "[]"
+    invoke-interface {{v4, v5, v6}}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v6
+    new-instance v7, Lorg/json/JSONArray;
+    invoke-direct {{v7, v6}}, Lorg/json/JSONArray;-><init>(Ljava/lang/String;)V
+    invoke-virtual {{v7, v3}}, Lorg/json/JSONArray;->put(Ljava/lang/Object;)Lorg/json/JSONArray;
     invoke-interface {{v4}}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
     move-result-object v4
     invoke-virtual {{v3}}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
     move-result-object v3
     const-string v5, "active_account_json"
     invoke-interface {{v4, v5, v3}}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    const-string v5, "androidcraft_offline_profiles"
+    invoke-virtual {{v7}}, Lorg/json/JSONArray;->toString()Ljava/lang/String;
+    move-result-object v6
+    invoke-interface {{v4, v5, v6}}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
     iget-boolean v5, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSaveListener;->ely:Z
     if-eqz v5, :local_kind
     const-string v3, "elyby"
@@ -726,6 +930,31 @@ def add_local_ely_accounts(project: pathlib.Path) -> None:
     assert patched, "s0/k1 g() microsoft check not found"
     k1.write_text("".join(out), encoding="utf-8", errors="surrogateescape")
 
+    # Restore a pending offline profile directly instead of throwing the
+    # decompiler's hard-coded "offline profiles disabled" exception.
+    settings = smali_dir / "ca" / "dnamobile" / "droidbridgelauncher" / "LauncherSettingsActivity.smali"
+    st = settings.read_text(encoding="utf-8", errors="surrogateescape")
+    gs = ".method public final G1(Lw0/a;)Lw0/a;"
+    gi = st.find(gs)
+    assert gi >= 0, "LauncherSettingsActivity G1 offline restore method not found"
+    ge = st.find(".end method", gi) + len(".end method")
+    gmethod = '''.method public final G1(Lw0/a;)Lw0/a;
+    .locals 1
+    if-eqz p1, :no_pending_offline
+    return-object p1
+    :no_pending_offline
+    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/LauncherSettingsActivity;->Y:Ls0/k1;
+    if-eqz v0, :no_active_offline
+    invoke-virtual {v0}, Ls0/k1;->g()Lw0/a;
+    move-result-object v0
+    return-object v0
+    :no_active_offline
+    const/4 v0, 0x0
+    return-object v0
+.end method'''
+    st = st[:gi] + gmethod + st[ge:]
+    settings.write_text(st, encoding="utf-8", errors="surrogateescape")
+
     # 2) S0/a.d(Context)Z (install-entitlement receipt) -> always true.
     sa = smali_dir / "S0" / "a.smali"
     raw = sa.read_text(encoding="utf-8", errors="surrogateescape")
@@ -744,7 +973,27 @@ def add_local_ely_accounts(project: pathlib.Path) -> None:
     assert patched, "S0/a d(Context)Z .locals not found"
     sa.write_text("".join(out), encoding="utf-8", errors="surrogateescape")
 
-    # 3) Let the existing launch builder use its OfflinePlayer branch when
+    # 3) All account trust checks in UI/game helpers funnel through
+    # LL0/h;->d(Context,Account)Z. The prior patch only bypassed download and
+    # launch throws; dialogs still called this predicate and reopened sign-in.
+    trust = smali_dir / "L0" / "h.smali"
+    raw = trust.read_text(encoding="utf-8", errors="surrogateescape")
+    trust_sig = ".method public static d(Landroid/content/Context;Lw0/a;)Z"
+    lines = raw.splitlines(keepends=True)
+    out = []
+    patched_trust = False
+    for ln in lines:
+        out.append(ln)
+        if not patched_trust and ln.strip() == trust_sig:
+            continue
+        if (not patched_trust and len(out) >= 2 and out[-2].strip() == trust_sig
+                and ln.strip().startswith(".locals")):
+            out.append("    const/4 v0, 0x1\n    return v0\n")
+            patched_trust = True
+    assert patched_trust, "LL0/h d(Context,Account) trust predicate not found"
+    trust.write_text("".join(out), encoding="utf-8", errors="surrogateescape")
+
+    # 4) Let the existing launch builder use its OfflinePlayer branch when
     # the active account is offline; keep its Microsoft validation/token path
     # unchanged for Microsoft accounts.
     builder = smali_dir / "J0" / "z.smali"
@@ -771,42 +1020,20 @@ def add_local_ely_accounts(project: pathlib.Path) -> None:
     else:
         print("note: J0/z.smali not present on this platform; CI case-sensitive checkout will apply offline launch guard")
 
-    # 4) Add two visible options directly below Microsoft sign-in in both
-    # actual orientation-qualified settings layouts.
-    for rel in ("layout-port/activity_launcher_settings.xml",
-                "layout-land/activity_launcher_settings.xml"):
-        layout = project / "res" / rel
-        if not layout.is_file():
-            continue
-        ltext = layout.read_text(encoding="utf-8")
-        if "buttonAndroidCraftOffline" in ltext:
-            continue
-        pos = ltext.find('android:id="@id/buttonSignIn"')
-        assert pos >= 0, f"buttonSignIn not found in {rel}"
-        end = ltext.find(" />", pos)
-        assert end >= 0, f"buttonSignIn element end not found in {rel}"
-        end += 3
-        options = (
-            '\n                            <com.google.android.material.button.MaterialButton '
-            'android:id="@+id/buttonAndroidCraftOffline" '
-            'android:layout_width="match_parent" android:layout_height="wrap_content" '
-            'android:layout_marginTop="8dp" android:text="Offline account" '
-            'android:onClick="onAndroidCraftOfflineClick" />'
-            '\n                            <com.google.android.material.button.MaterialButton '
-            'android:id="@+id/buttonAndroidCraftElyBy" '
-            'android:layout_width="match_parent" android:layout_height="wrap_content" '
-            'android:layout_marginTop="6dp" android:text="Ely.by sign-in" '
-            'android:onClick="onAndroidCraftElyByClick" '
-            'style="@style/Widget.Material3.Button.OutlinedButton" />'
-        )
-        layout.write_text(ltext[:end] + options + ltext[end:], encoding="utf-8")
-
-    # 4) Listener classes for the dialog.
+    # 4) Listener classes for account creation, profile switching and skin import.
     pkg_dir = smali_dir / "ca" / "dnamobile" / "droidbridgelauncher"
     (pkg_dir / "AndroidCraftAccountSaveListener.smali").write_text(
         _account_save_smali(), encoding="utf-8")
+    (pkg_dir / "AndroidCraftAccountManagerListener.smali").write_text(
+        ACCOUNT_MANAGER_SMALI, encoding="utf-8")
+    (pkg_dir / "AndroidCraftAccountSelectListener.smali").write_text(
+        ACCOUNT_SELECT_SMALI, encoding="utf-8")
+    (pkg_dir / "AndroidCraftAccountMenuListener.smali").write_text(
+        ACCOUNT_MENU_SMALI, encoding="utf-8")
+    (pkg_dir / "AndroidCraftSkinImport.smali").write_text(
+        SKIN_IMPORT_SMALI, encoding="utf-8")
 
-    # 5) Activity callbacks for the two direct account choices.
+    # 5) Activity callbacks shared by Home and Settings.
     act = pkg_dir / "LauncherSettingsActivity.smali"
     raw = act.read_text(encoding="utf-8", errors="surrogateescape")
     if "onAndroidCraftOfflineClick" not in raw:
@@ -854,6 +1081,263 @@ def add_local_ely_accounts(project: pathlib.Path) -> None:
 '''
         act.write_text(raw.rstrip() + "\n" + methods, encoding="utf-8", errors="surrogateescape")
     print("account options: direct Offline + Ely.by buttons added; Offline creates active local profile")
+
+
+def add_account_ui_handlers(project: pathlib.Path) -> None:
+    """Install consistent account/profile/skin actions on Home and Settings."""
+    smali_dir = project / "apktool-project" / "smali"
+    if not smali_dir.exists():
+        smali_dir = project / "smali"
+    pkg = smali_dir / "ca" / "dnamobile" / "droidbridgelauncher"
+    methods = {
+        "showAndroidCraftAccountMenu": '''
+.method public showAndroidCraftAccountMenu()V
+    .locals 5
+    new-instance v0, Landroid/app/AlertDialog$Builder;
+    invoke-direct {v0, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+    const-string v1, "Accounts and profiles"
+    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+    const/4 v1, 0x4
+    new-array v1, v1, [Ljava/lang/CharSequence;
+    const-string v2, "Add offline profile"
+    const/4 v3, 0x0
+    aput-object v2, v1, v3
+    const-string v2, "Manage accounts"
+    const/4 v3, 0x1
+    aput-object v2, v1, v3
+    const-string v2, "Microsoft account (optional)"
+    const/4 v3, 0x2
+    aput-object v2, v1, v3
+    const-string v2, "Ely.by skins / account"
+    const/4 v3, 0x3
+    aput-object v2, v1, v3
+    new-instance v2, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountMenuListener;
+    invoke-direct {v2, p0}, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountMenuListener;-><init>(Landroid/app/Activity;)V
+    invoke-virtual {v0, v1, v2}, Landroid/app/AlertDialog$Builder;->setItems([Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    const-string v1, "Close"
+    const/4 v2, 0x0
+    invoke-virtual {v0, v1, v2}, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    invoke-virtual {v0}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
+    return-void
+.end method
+''',
+        "onAndroidCraftOfflineClick": '''
+.method public onAndroidCraftOfflineClick(Landroid/view/View;)V
+    .locals 4
+    new-instance v0, Landroid/widget/EditText;
+    invoke-direct {v0, p0}, Landroid/widget/EditText;-><init>(Landroid/content/Context;)V
+    const-string v1, "Username (3-16 letters, numbers, underscores)"
+    invoke-virtual {v0, v1}, Landroid/widget/EditText;->setHint(Ljava/lang/CharSequence;)V
+    const/4 v1, 0x1
+    invoke-virtual {v0, v1}, Landroid/widget/EditText;->setSingleLine(Z)V
+    invoke-virtual {v0, v1}, Landroid/widget/EditText;->setInputType(I)V
+    new-instance v1, Landroid/app/AlertDialog$Builder;
+    invoke-direct {v1, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+    const-string v2, "Create offline profile"
+    invoke-virtual {v1, v2}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+    invoke-virtual {v1, v0}, Landroid/app/AlertDialog$Builder;->setView(Landroid/view/View;)Landroid/app/AlertDialog$Builder;
+    new-instance v2, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSaveListener;
+    const/4 v3, 0x0
+    invoke-direct {v2, p0, v0, v3}, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSaveListener;-><init>(Landroid/app/Activity;Landroid/widget/EditText;Z)V
+    const-string v3, "Use offline"
+    invoke-virtual {v1, v3, v2}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    const-string v2, "Cancel"
+    const/4 v3, 0x0
+    invoke-virtual {v1, v2, v3}, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    invoke-virtual {v1}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
+    return-void
+.end method
+''',
+        "onAndroidCraftElyByClick": '''
+.method public onAndroidCraftElyByClick(Landroid/view/View;)V
+    .locals 3
+    new-instance v0, Landroid/app/AlertDialog$Builder;
+    invoke-direct {v0, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+    const-string v1, "Ely.by skin manager"
+    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+    const-string v1, "Ely.by login requires AndroidCraft OAuth registration. You can use an offline profile and import an Ely.by skin PNG now. Microsoft sign-in is optional."
+    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+    const-string v1, "Import skin PNG"
+    new-instance v2, Lca/dnamobile/droidbridgelauncher/AndroidCraftOpenSkinListener;
+    invoke-direct {v2, p0}, Lca/dnamobile/droidbridgelauncher/AndroidCraftOpenSkinListener;-><init>(Landroid/app/Activity;)V
+    invoke-virtual {v0, v1, v2}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    invoke-virtual {v0}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
+    return-void
+.end method
+''',
+        "onAndroidCraftManageAccountsClick": '''
+.method public onAndroidCraftManageAccountsClick(Landroid/view/View;)V
+    .locals 2
+    new-instance v0, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountManagerListener;
+    invoke-direct {v0, p0}, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountManagerListener;-><init>(Landroid/app/Activity;)V
+    invoke-virtual {v0, p1}, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountManagerListener;->onClick(Landroid/view/View;)V
+    return-void
+.end method
+''',
+        "onAndroidCraftManageSkinClick": '''
+.method public onAndroidCraftManageSkinClick(Landroid/view/View;)V
+    .locals 3
+    new-instance v0, Landroid/content/Intent;
+    const-string v1, "android.intent.action.OPEN_DOCUMENT"
+    invoke-direct {v0, v1}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
+    const-string v1, "android.intent.category.OPENABLE"
+    invoke-virtual {v0, v1}, Landroid/content/Intent;->addCategory(Ljava/lang/String;)Landroid/content/Intent;
+    const-string v1, "image/png"
+    invoke-virtual {v0, v1}, Landroid/content/Intent;->setType(Ljava/lang/String;)Landroid/content/Intent;
+    const/16 v1, 0x2c21
+    invoke-virtual {p0, v0, v1}, Landroid/app/Activity;->startActivityForResult(Landroid/content/Intent;I)V
+    return-void
+.end method
+''',
+        "onActivityResult(IILandroid/content/Intent;)V": '''
+.method protected onActivityResult(IILandroid/content/Intent;)V
+    .locals 1
+    invoke-super {p0, p1, p2, p3}, Lca/dnamobile/droidbridgelauncher/ControllerNavigationActivity;->onActivityResult(IILandroid/content/Intent;)V
+    invoke-static {p0, p1, p2, p3}, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinImport;->handle(Landroid/app/Activity;IILandroid/content/Intent;)V
+    return-void
+.end method
+''',
+    }
+    for name in ("LauncherSettingsActivity", "MainActivity"):
+        f = pkg / f"{name}.smali"
+        raw = f.read_bytes().decode("utf-8", errors="surrogateescape")
+        for marker, body in methods.items():
+            if marker.split("(")[0] in raw:
+                continue
+            raw = raw.rstrip() + "\n" + body
+        f.write_bytes(raw.encode("utf-8", errors="surrogateescape"))
+
+    # The Home player-head action used to launch Microsoft OAuth immediately.
+    # Show account choices instead: local/profile manager, optional MS login,
+    # and Ely.by skin/account options.
+    home_click = smali_dir / "s0" / "W2.smali"
+    if home_click.is_file():
+        click_text = home_click.read_text(encoding="utf-8", errors="surrogateescape")
+        old_click = "invoke-virtual {v5, v3}, Lca/dnamobile/droidbridgelauncher/MainActivity;->p0(Ljava/lang/Runnable;)V"
+        new_click = "invoke-virtual {v5}, Lca/dnamobile/droidbridgelauncher/MainActivity;->showAndroidCraftAccountMenu()V"
+        if old_click in click_text:
+            home_click.write_text(click_text.replace(old_click, new_click, 1), encoding="utf-8")
+            print("Home account avatar now opens account chooser")
+        else:
+            print("note: Home account click signature not found")
+
+    # All real orientation variants of the visible account settings card.
+    for rel in ("res/layout/activity_launcher_settings_port.xml",
+                "res/layout-port/activity_launcher_settings.xml",
+                "res/layout-land/activity_launcher_settings.xml"):
+        f = project / "apktool-project" / rel
+        if not f.exists():
+            f = project / rel
+        if not f.exists():
+            continue
+        text = f.read_text(encoding="utf-8")
+        if "buttonAndroidCraftManage" in text:
+            continue
+        anchor = 'android:id="@id/buttonSignIn"'
+        pos = text.find(anchor)
+        if pos < 0:
+            continue
+        end = text.find(" />", pos)
+        if end < 0:
+            continue
+        end += 3
+        width = "wrap_content" if rel.endswith("activity_main.xml") else "match_parent"
+        add = (
+            '\n        <com.google.android.material.button.MaterialButton android:id="@+id/buttonAndroidCraftOffline" '
+            f'android:layout_width="{width}" android:layout_height="wrap_content" android:layout_marginTop="8dp" '
+            'android:text="Add offline profile" android:onClick="onAndroidCraftOfflineClick" />'
+            '\n        <com.google.android.material.button.MaterialButton android:id="@+id/buttonAndroidCraftManage" '
+            f'android:layout_width="{width}" android:layout_height="wrap_content" android:layout_marginTop="6dp" '
+            'android:text="Manage accounts" android:onClick="onAndroidCraftManageAccountsClick" '
+            'style="@style/Widget.Material3.Button.OutlinedButton" />'
+            '\n        <com.google.android.material.button.MaterialButton android:id="@+id/buttonAndroidCraftSkin" '
+            f'android:layout_width="{width}" android:layout_height="wrap_content" android:layout_marginTop="6dp" '
+            'android:text="Manage skins" android:onClick="onAndroidCraftManageSkinClick" '
+            'style="@style/Widget.Material3.Button.OutlinedButton" />'
+            '\n        <com.google.android.material.button.MaterialButton android:id="@+id/buttonAndroidCraftElyBy" '
+            f'android:layout_width="{width}" android:layout_height="wrap_content" android:layout_marginTop="6dp" '
+            'android:text="Ely.by skins / account" android:onClick="onAndroidCraftElyByClick" '
+            'style="@style/Widget.Material3.Button.OutlinedButton" />'
+        )
+        f.write_text(text[:end] + add + text[end:], encoding="utf-8")
+
+
+def polish_account_screen(project: pathlib.Path) -> None:
+    """Make the account card read as an account/profile manager rather than
+    a Microsoft sign-in wall; keep Microsoft management available but optional."""
+    for rel in ("res/layout-port/activity_launcher_settings.xml",
+                "res/layout-land/activity_launcher_settings.xml",
+                "res/layout/activity_launcher_settings_port.xml"):
+        f = project / rel
+        if not f.is_file():
+            continue
+        text = f.read_text(encoding="utf-8")
+        def hide_xbox_hint(match):
+            tag = match.group(0)
+            if 'android:visibility=' in tag:
+                tag = re.sub(r'android:visibility="[^"]*"', 'android:visibility="gone"', tag)
+                return tag
+            return tag[:-2] + ' android:visibility="gone" />' if tag.endswith('/>') else tag[:-1] + ' android:visibility="gone">'
+        text = re.sub(r'<TextView\b[^>]*android:id="@id/textXboxProfileHint"[^>]*/?>', hide_xbox_hint, text)
+        f.write_text(text, encoding="utf-8")
+
+    # Account status should represent any active profile, not only Microsoft.
+    act = project / "smali/ca/dnamobile/droidbridgelauncher/LauncherSettingsActivity.smali"
+    if act.is_file():
+        raw = act.read_text(encoding="utf-8", errors="surrogateescape")
+        sig = ".method public final f2(Lw0/a;)V"
+        start = raw.find(sig)
+        if start >= 0:
+            end = raw.find(".end method", start)
+            block = raw[start:end]
+            lines = block.splitlines(keepends=True)
+            inv = next((i for i, ln in enumerate(lines)
+                        if "invoke-virtual {p1}, Lw0/a;->f()Z" in ln), -1)
+            begin = next((i for i in range(inv - 1, -1, -1)
+                          if lines[i].strip() == "if-eqz p1, :cond_5"), -1) if inv >= 0 else -1
+            finish = next((i for i in range(inv, len(lines))
+                           if lines[i].strip() == ":goto_4"), -1) if inv >= 0 else -1
+            if begin >= 0 and finish >= 0:
+                replacement = ["    if-eqz p1, :cond_5\n", "\n",
+                               "    move v5, v2\n", "\n",
+                               "    goto :goto_4\n", "\n",
+                               "    :cond_5\n", "\n",
+                               "    move v5, v1\n", "\n",
+                               "    :goto_4\n"]
+                lines[begin:finish + 1] = replacement
+                block = "".join(lines)
+                raw = raw[:start] + block + raw[end:]
+                act.write_text(raw, encoding="utf-8", errors="surrogateescape")
+                print("account status: offline profiles display their active username")
+            else:
+                print("note: active-profile status branch not found")
+
+    # The built-in Microsoft account manager button is Ly0/b.v. Keep it
+    # visible/enabled as an optional control, without making it the account UI.
+    act = project / "smali/ca/dnamobile/droidbridgelauncher/LauncherSettingsActivity.smali"
+    if act.is_file():
+        lines = act.read_bytes().decode("utf-8", errors="surrogateescape").splitlines(keepends=True)
+        start = next((i for i, ln in enumerate(lines)
+                      if ln.strip() == ".method public final f2(Lw0/a;)V"), -1)
+        end = next((i for i in range(start, len(lines)) if lines[i].strip() == ".end method"), len(lines)) if start >= 0 else -1
+        manager_loads = [i for i in range(start, end)
+                         if "Ly0/b;->v:Lcom/google/android/material/button/MaterialButton;" in lines[i]] if start >= 0 else []
+        if len(manager_loads) >= 2:
+            vis = next((i for i in range(manager_loads[0] + 1, end) if "setVisibility(I)V" in lines[i]), -1)
+            en = next((i for i in range(manager_loads[1] + 1, end) if "setEnabled(Z)V" in lines[i]), -1)
+            if vis >= 0 and en >= 0:
+                lines[vis + 1:vis + 1] = ["\n", "    const/4 v7, 0x0\n",
+                                          "    invoke-virtual {v0, v7}, Landroid/view/View;->setVisibility(I)V\n"]
+                if en > vis:
+                    en += 3
+                lines[en + 1:en + 1] = ["\n", "    const/4 v7, 0x1\n",
+                                        "    invoke-virtual {v0, v7}, Landroid/view/View;->setEnabled(Z)V\n"]
+                act.write_bytes("".join(lines).encode("utf-8", errors="surrogateescape"))
+                print("optional Microsoft manager forced visible/enabled")
+            else:
+                print("note: manager visibility/enabled instructions not located")
+        else:
+            print("note: Microsoft manager binding not located")
 
 
 WELCOME_BODY = (
@@ -1052,6 +1536,8 @@ def main() -> None:
     unlock_offline_accounts(project)
     remove_entitlement_gates(project)
     add_local_ely_accounts(project)
+    add_account_ui_handlers(project)
+    polish_account_screen(project)
     rebrand_welcome_dialog(project)
     fix_jre_binpacks(project)
     preunpack_java8(project)
