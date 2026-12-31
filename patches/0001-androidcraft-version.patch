@@ -1,0 +1,15 @@
+diff --git a/apktool-project/apktool.yml b/apktool-project/apktool.yml
+index 9c80207..8b42a87 100644
+--- a/apktool-project/apktool.yml
++++ b/apktool-project/apktool.yml
+@@ -7,8 +7,8 @@ sdkInfo:
+   minSdkVersion: 26
+   targetSdkVersion: 36
+ versionInfo:
+-  versionCode: 161
+-  versionName: 0.12.20
++  versionCode: 162
++  versionName: 1.0.0
+ resourcesInfo:
+   packageId: 127
+ doNotCompress:

@@ -1,0 +1,103 @@
+name: Build AndroidCraft
+
+# The app source lives in the private AndroidCraft/raw-code repo. It is
+# checked out here ONLY inside CI using the CODEACCESS secret (a token with
+# access to raw-code) and is never committed to this public repo. This repo
+# carries only: this workflow, the rebrand patches in patches/, and the
+# AndroidCraft branding overlay in branding/.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout AndroidCraft (workflow, patches, branding)
+        uses: actions/checkout@v4
+
+      - name: Checkout private raw-code source (via CODEACCESS secret)
+        uses: actions/checkout@v4
+        with:
+          repository: AndroidCraft/raw-code
+          ref: main
+          token: ${{ secrets.CODEACCESS }}
+          path: source
+
+      # JDK 8 must be first on PATH for the rebrand step: it pre-unpacks
+      # Java 8's .pack200 files using java.util.jar.Pack200, which was
+      # removed after JDK 17. Java 17 is set up again after the rebrand
+      # for Apktool.
+      - name: Set up Java 8 (for pack200 pre-unpack)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Apply AndroidCraft patches to the private source
+        run: |
+          shopt -s nullglob
+          for patch in "$GITHUB_WORKSPACE"/patches/*.patch; do
+            echo "Applying $patch"
+            git -C "$GITHUB_WORKSPACE/source" apply --whitespace=nowarn "$patch"
+          done
+
+      - name: Rebrand to AndroidCraft (strings, package, theme, icons)
+        run: python3 branding/apply_rebrand.py source
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download Apktool 3.0.3
+        run: |
+          curl -L -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
+          java -jar apktool.jar --version
+
+      - name: Build APK from smali project
+        run: |
+          mkdir -p build
+          java -jar apktool.jar b source/apktool-project -f -o build/AndroidCraft-1.0.0-unsigned.apk
+          ls -lh build/
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          # v3's default package list included the legacy `tools` package,
+          # which Google no longer serves ("Failed to find package 'tools'").
+          # build-tools supplies zipalign/apksigner for the signing step below.
+          packages: platform-tools build-tools;36.0.0
+
+      - name: Zipalign and sign with a debug key (CI only)
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/*/ | sort -V | tail -1)
+          keytool -genkeypair -v \
+            -keystore debug.keystore -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US"
+          "${BUILD_TOOLS}zipalign" -f -p 4 \
+            build/AndroidCraft-1.0.0-unsigned.apk \
+            build/AndroidCraft-1.0.0-aligned.apk
+          "${BUILD_TOOLS}apksigner" sign \
+            --ks debug.keystore \
+            --ks-pass pass:android --key-pass pass:android \
+            --out build/AndroidCraft-1.0.0-debug.apk \
+            build/AndroidCraft-1.0.0-aligned.apk
+          "${BUILD_TOOLS}apksigner" verify --verbose build/AndroidCraft-1.0.0-debug.apk
+          ls -lh build/
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AndroidCraft-1.0.0-debug
+          path: build/AndroidCraft-1.0.0-debug.apk
+          if-no-files-found: error

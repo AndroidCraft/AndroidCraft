@@ -1,0 +1,6 @@
+# Private source is checked out into source/ by CI only — never commit it.
+/source/
+build/
+*.apk
+apktool.jar
+debug.keystore
