@@ -64,7 +64,16 @@ Builds run entirely in GitHub Actions (`.github/workflows/build.yml`):
 * The rebrand patches in [`patches/`](patches) and branding in [`branding/`](branding) are applied.
 * Java 8's Pack200 files are pre-unpacked, the APK is rebuilt with Apktool, zipaligned, debug-signed, and uploaded as a workflow artifact.
 
-Push to `main` or run the workflow manually. The CI APK is debug-signed with an ephemeral key — not a Play Store release signature, and not interchangeable with any other developer signature.
+Push to `main` or run the workflow manually. The CI debug APK is signed
+with an ephemeral key.
+
+**Signed releases:** push a version tag (e.g. `v1.0.0`) or dispatch the
+workflow with *create_release* enabled. The signed release job needs these
+repository secrets: `RELEASE_KEYSTORE_BASE64` (base64-encoded keystore),
+`RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`, and
+`RELEASE_STORE_PASSWORD`. It zipaligns, signs with `apksigner`, verifies
+the certificate, uploads the APK artifact, and creates a GitHub Release
+with the signed APK attached.
 
 ## Current roadmap
 - [x] Instance system

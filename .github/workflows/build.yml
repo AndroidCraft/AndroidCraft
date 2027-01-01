@@ -9,7 +9,17 @@ name: Build AndroidCraft
 on:
   push:
     branches: [main]
+    tags: ['v*.*.*']
   workflow_dispatch:
+    inputs:
+      create_release:
+        description: 'Also build a signed release and create a GitHub Release'
+        type: boolean
+        default: false
+      release_tag:
+        description: 'Release tag (only used when create_release is true), e.g. v1.0.0'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -101,3 +111,123 @@ jobs:
           name: AndroidCraft-1.0.0-debug
           path: build/AndroidCraft-1.0.0-debug.apk
           if-no-files-found: error
+
+  # Signed release: runs on version tags (v1.0.0) or when manually dispatched
+  # with create_release=true. Requires these repo secrets (Settings > Secrets
+  # and variables > Actions):
+  #   RELEASE_KEYSTORE_BASE64 - base64-encoded .keystore file
+  #   RELEASE_KEY_ALIAS       - key alias inside the keystore
+  #   RELEASE_KEY_PASSWORD    - password for the key
+  #   RELEASE_STORE_PASSWORD  - password for the keystore
+  release:
+    if: startsWith(github.ref, 'refs/tags/') || inputs.create_release
+    needs: build-apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+    steps:
+      - name: Checkout AndroidCraft (workflow, patches, branding)
+        uses: actions/checkout@v4
+
+      - name: Checkout private raw-code source (via CODEACCESS secret)
+        uses: actions/checkout@v4
+        with:
+          repository: AndroidCraft/raw-code
+          ref: main
+          token: ${{ secrets.CODEACCESS }}
+          path: source
+
+      - name: Set up Java 8 (for pack200 pre-unpack)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Apply AndroidCraft patches to the private source
+        run: |
+          shopt -s nullglob
+          for patch in "$GITHUB_WORKSPACE"/patches/*.patch; do
+            echo "Applying $patch"
+            git -C "$GITHUB_WORKSPACE/source" apply --whitespace=nowarn "$patch"
+          done
+
+      - name: Rebrand to AndroidCraft (strings, package, theme, icons)
+        run: python3 branding/apply_rebrand.py source
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download Apktool 3.0.3
+        run: |
+          curl -L -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
+          java -jar apktool.jar --version
+
+      - name: Build unsigned APK from smali project
+        run: |
+          mkdir -p build
+          java -jar apktool.jar b source/apktool-project -f -o build/AndroidCraft-release-unsigned.apk
+          ls -lh build/
+
+      - name: Check release signing secrets and decode keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+        run: |
+          missing=0
+          for name in RELEASE_KEYSTORE_BASE64 RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD RELEASE_STORE_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub secret: $name - add it under Settings > Secrets and variables > Actions."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then exit 1; fi
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > release.keystore
+          ls -lh release.keystore
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools build-tools;36.0.0
+
+      - name: Zipalign and sign with the release key
+        env:
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/*/ | sort -V | tail -1)
+          "${BUILD_TOOLS}zipalign" -f -p 4 \
+            build/AndroidCraft-release-unsigned.apk \
+            build/AndroidCraft-release-aligned.apk
+          "${BUILD_TOOLS}apksigner" sign \
+            --ks release.keystore \
+            --ks-key-alias "$RELEASE_KEY_ALIAS" \
+            --ks-pass env:RELEASE_STORE_PASSWORD \
+            --key-pass env:RELEASE_KEY_PASSWORD \
+            --out "build/AndroidCraft-${RELEASE_TAG}.apk" \
+            build/AndroidCraft-release-aligned.apk
+          "${BUILD_TOOLS}apksigner" verify --verbose --print-certs "build/AndroidCraft-${RELEASE_TAG}.apk"
+          ls -lh build/
+
+      - name: Upload release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AndroidCraft-${{ env.RELEASE_TAG }}-release
+          path: build/AndroidCraft-${{ env.RELEASE_TAG }}.apk
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: AndroidCraft ${{ env.RELEASE_TAG }}
+          generate_release_notes: true
+          files: build/AndroidCraft-${{ env.RELEASE_TAG }}.apk
