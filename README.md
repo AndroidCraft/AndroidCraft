@@ -42,6 +42,15 @@ You can get AndroidCraft via:
 
 3. [Building](#building) from source.
 
+## Requirements
+
+- Android 8.0 (API 26) or newer, **arm64-v8a device only** — native libraries,
+  LWJGL natives and all bundled Java runtimes are arm64 builds; there are no
+  armeabi-v7a, x86 or x86_64 builds (x86_64 emulators need ARM translation
+  such as Berberis for the arm64 binaries to run)
+- At least ~1 GB free storage for the first-time component install
+- Microsoft sign-in is optional for offline profiles
+
 ## Features
 
 - **Instances** — separate Minecraft versions, loaders, mods and settings per instance, with backups.
