@@ -1906,6 +1906,398 @@ def add_mojo_elyby_license_notice(project: pathlib.Path) -> None:
     print("MojoLauncher LGPL-3.0 Ely.by skin attribution/license bundled")
 
 
+COPPER_CHECK_SMALI = r'''
+.class public final Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;
+.super Ljava/lang/Object;
+.field private static downloadStarted:Z
+.field private static dialogShowing:Z
+.method public static apkFile(Landroid/app/Activity;)Ljava/io/File;
+    .locals 3
+    invoke-virtual {p0}, Landroid/app/Activity;->getFilesDir()Ljava/io/File;
+    move-result-object v0
+    const-string v1, "copper-latest.apk"
+    new-instance v2, Ljava/io/File;
+    invoke-direct {v2, v0, v1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    return-object v2
+.end method
+.method public static isInstalled(Landroid/app/Activity;)Z
+    .locals 3
+    const-string v0, "com.maxjubayeryt.copper"
+    :try_start_0
+    invoke-virtual {p0}, Landroid/app/Activity;->getPackageManager()Landroid/content/pm/PackageManager;
+    move-result-object v1
+    const/4 v2, 0x0
+    invoke-virtual {v1, v0, v2}, Landroid/content/pm/PackageManager;->getPackageInfo(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;
+    :try_end_0
+    const/4 v0, 0x1
+    return v0
+    :catch_0
+    move-exception v0
+    const/4 v0, 0x0
+    return v0
+    .catchall {:try_start_0 .. :try_end_0} :catch_0
+.end method
+.method public static ensureDownload(Landroid/app/Activity;)V
+    .locals 4
+    sget-boolean v0, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->downloadStarted:Z
+    if-nez v0, :done
+    invoke-static {p0}, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->apkFile(Landroid/app/Activity;)Ljava/io/File;
+    move-result-object v0
+    invoke-virtual {v0}, Ljava/io/File;->exists()Z
+    move-result v1
+    if-eqz v1, :start_download
+    invoke-virtual {v0}, Ljava/io/File;->length()J
+    move-result-wide v0
+    const-wide/16 v2, 0x0
+    cmp-long v0, v0, v2
+    move-result v0
+    if-lez v0, :done
+    :start_download
+    const/4 v0, 0x1
+    sput-boolean v0, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->downloadStarted:Z
+    new-instance v0, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopperDownload;
+    invoke-direct {v0, p0}, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopperDownload;-><init>(Landroid/app/Activity;)V
+    new-instance v1, Ljava/lang/Thread;
+    const-string v2, "AndroidCraft Copper download"
+    invoke-direct {v1, v0, v2}, Ljava/lang/Thread;-><init>(Ljava/lang/Runnable;Ljava/lang/String;)V
+    invoke-virtual {v1}, Ljava/lang/Thread;->start()V
+    :done
+    return-void
+.end method
+.method public static installNow(Landroid/app/Activity;)V
+    .locals 5
+    invoke-static {p0}, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->apkFile(Landroid/app/Activity;)Ljava/io/File;
+    move-result-object v0
+    invoke-virtual {v0}, Ljava/io/File;->exists()Z
+    move-result v1
+    if-eqz v1, :need_download
+    invoke-virtual {v0}, Ljava/io/File;->length()J
+    move-result-wide v1
+    const-wide/16 v3, 0x0
+    cmp-long v3, v1, v3
+    move-result v1
+    if-lez v1, :need_download
+    :try_start_0
+    new-instance v1, Landroid/content/Intent;
+    const-string v2, "android.intent.action.VIEW"
+    invoke-direct {v1, v2}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
+    invoke-virtual {p0}, Landroid/app/Activity;->getPackageName()Ljava/lang/String;
+    move-result-object v2
+    new-instance v3, Ljava/lang/StringBuilder;
+    invoke-direct {v3, v2}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+    const-string v2, ".fileprovider"
+    invoke-virtual {v3, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v3}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v2
+    invoke-static {p0, v2, v0}, Landroidx/core/content/FileProvider;->getUriForFile(Landroid/content/Context;Ljava/lang/String;Ljava/io/File;)Landroid/net/Uri;
+    move-result-object v0
+    invoke-virtual {v1, v0}, Landroid/content/Intent;->setData(Landroid/net/Uri;)Landroid/content/Intent;
+    const-string v0, "application/vnd.android.package-archive"
+    invoke-virtual {v1, v0}, Landroid/content/Intent;->setType(Ljava/lang/String;)Landroid/content/Intent;
+    const/high16 v0, 0x10000000
+    invoke-virtual {v1, v0}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
+    const/4 v0, 0x1
+    invoke-virtual {v1, v0}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
+    invoke-virtual {p0, v1}, Landroid/app/Activity;->startActivity(Landroid/content/Intent;)V
+    :try_end_0
+    return-void
+    :catch_0
+    move-exception v0
+    return-void
+    :need_download
+    invoke-static {p0}, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->ensureDownload(Landroid/app/Activity;)V
+    return-void
+    .catchall {:try_start_0 .. :try_end_0} :catch_0
+.end method
+.method public static showDialog(Landroid/app/Activity;)V
+    .locals 3
+    sget-boolean v0, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->dialogShowing:Z
+    if-nez v0, :already
+    const/4 v0, 0x1
+    sput-boolean v0, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->dialogShowing:Z
+    new-instance v0, Landroid/app/AlertDialog$Builder;
+    invoke-direct {v0, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+    const-string v1, "Install Copper Launcher"
+    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+    const-string v1, "AndroidCraft is being replaced by Copper Launcher. Install Copper to continue playing — AndroidCraft cannot be used until Copper Launcher is installed."
+    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setCancelable(Z)Landroid/app/AlertDialog$Builder;
+    new-instance v1, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopperInstallListener;
+    invoke-direct {v1, p0}, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopperInstallListener;-><init>(Landroid/app/Activity;)V
+    const-string v2, "Install Copper"
+    invoke-virtual {v0, v2, v1}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    invoke-virtual {v0}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
+    return-void
+    :already
+    return-void
+.end method
+.method public static check(Landroid/app/Activity;)V
+    .locals 7
+    invoke-static {p0}, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->isInstalled(Landroid/app/Activity;)Z
+    move-result v0
+    if-nez v0, :done
+    const-string v0, "androidcraft_copper"
+    const/4 v1, 0x0
+    invoke-virtual {p0, v0, v1}, Landroid/app/Activity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    move-result-object v0
+    const-string v1, "first_seen_ms"
+    const-wide/16 v2, 0x0
+    invoke-interface {v0, v1, v2, v3}, Landroid/content/SharedPreferences;->getLong(Ljava/lang/String;J)J
+    move-result-wide v1
+    invoke-static {}, Ljava/lang/System;->currentTimeMillis()J
+    move-result-wide v3
+    const-wide/16 v5, 0x0
+    cmp-long v5, v1, v5
+    move-result v5
+    if-eqz v5, :has_first
+    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v0
+    const-string v1, "first_seen_ms"
+    invoke-interface {v0, v1, v3, v4}, Landroid/content/SharedPreferences$Editor;->putLong(Ljava/lang/String;J)Landroid/content/SharedPreferences$Editor;
+    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
+    move-wide v1, v3
+    :has_first
+    sget v5, Landroid/os/Build$VERSION;->SDK_INT:I
+    const/16 v6, 0x1a
+    if-ge v5, v6, :perm_ok
+    invoke-virtual {p0}, Landroid/app/Activity;->getPackageManager()Landroid/content/pm/PackageManager;
+    move-result-object v5
+    invoke-virtual {v5}, Landroid/content/pm/PackageManager;->canRequestPackageInstalls()Z
+    move-result v5
+    if-nez v5, :perm_ok
+    :try_start_0
+    new-instance v5, Landroid/content/Intent;
+    const-string v6, "android.settings.MANAGE_UNKNOWN_APP_SOURCES"
+    invoke-direct {v5, v6}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
+    new-instance v6, Ljava/lang/StringBuilder;
+    const-string v0, "package:"
+    invoke-direct {v6, v0}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+    invoke-virtual {p0}, Landroid/app/Activity;->getPackageName()Ljava/lang/String;
+    move-result-object v0
+    invoke-virtual {v6, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v6}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v0
+    invoke-static {v0}, Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;
+    move-result-object v0
+    invoke-virtual {v5, v0}, Landroid/content/Intent;->setData(Landroid/net/Uri;)Landroid/content/Intent;
+    invoke-virtual {p0, v5}, Landroid/app/Activity;->startActivity(Landroid/content/Intent;)V
+    :try_end_0
+    return-void
+    :catch_0
+    move-exception v0
+    return-void
+    .catchall {:try_start_0 .. :try_end_0} :catch_0
+    :perm_ok
+    invoke-static {p0}, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->ensureDownload(Landroid/app/Activity;)V
+    sub-long v1, v3, v1
+    const-wide/32 v3, 0x1b7740
+    sub-long v1, v1, v3
+    const-wide/16 v3, 0x0
+    cmp-long v5, v1, v3
+    move-result v5
+    if-ltz v5, :done
+    invoke-static {p0}, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->showDialog(Landroid/app/Activity;)V
+    return-void
+    :done
+    return-void
+.end method
+'''.lstrip("\\n")
+
+COPPER_INSTALL_LISTENER_SMALI = r'''
+.class public final Lca/dnamobile/droidbridgelauncher/AndroidCraftCopperInstallListener;
+.super Ljava/lang/Object;
+.implements Landroid/content/DialogInterface$OnClickListener;
+.field private final activity:Landroid/app/Activity;
+.method public constructor <init>(Landroid/app/Activity;)V
+    .locals 0
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    iput-object p1, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopperInstallListener;->activity:Landroid/app/Activity;
+    return-void
+.end method
+.method public onClick(Landroid/content/DialogInterface;I)V
+    .locals 3
+    const/4 v0, 0x0
+    sput-boolean v0, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->dialogShowing:Z
+    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopperInstallListener;->activity:Landroid/app/Activity;
+    invoke-static {v0}, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->apkFile(Landroid/app/Activity;)Ljava/io/File;
+    move-result-object v1
+    invoke-virtual {v1}, Ljava/io/File;->exists()Z
+    move-result v2
+    if-eqz v2, :need_download
+    invoke-static {v0}, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->installNow(Landroid/app/Activity;)V
+    return-void
+    :need_download
+    invoke-static {v0}, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->ensureDownload(Landroid/app/Activity;)V
+    const-string v1, "Downloading Copper Launcher in the background. Tap Install again in a moment."
+    const/4 v2, 0x1
+    invoke-static {v0, v1, v2}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
+    move-result-object v0
+    invoke-virtual {v0}, Landroid/widget/Toast;->show()V
+    return-void
+.end method
+'''.lstrip("\\n")
+
+COPPER_DOWNLOAD_SMALI = r'''
+.class public final Lca/dnamobile/droidbridgelauncher/AndroidCraftCopperDownload;
+.super Ljava/lang/Object;
+.implements Ljava/lang/Runnable;
+.field private final activity:Landroid/app/Activity;
+.method public constructor <init>(Landroid/app/Activity;)V
+    .locals 0
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    iput-object p1, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopperDownload;->activity:Landroid/app/Activity;
+    return-void
+.end method
+.method public run()V
+    .locals 12
+    :try_start_0
+    new-instance v1, Ljava/net/URL;
+    const-string v0, "https://api.github.com/repos/CopperLauncher/Copper-Android/releases/latest"
+    invoke-direct {v1, v0}, Ljava/net/URL;-><init>(Ljava/lang/String;)V
+    invoke-virtual {v1}, Ljava/net/URL;->openConnection()Ljava/net/URLConnection;
+    move-result-object v2
+    check-cast v2, Ljava/net/HttpURLConnection;
+    const-string v0, "User-Agent"
+    const-string v3, "AndroidCraft"
+    invoke-virtual {v2, v0, v3}, Ljava/net/URLConnection;->setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V
+    const/16 v0, 0x3a98
+    invoke-virtual {v2, v0}, Ljava/net/URLConnection;->setConnectTimeout(I)V
+    invoke-virtual {v2, v0}, Ljava/net/URLConnection;->setReadTimeout(I)V
+    invoke-virtual {v2}, Ljava/net/HttpURLConnection;->getInputStream()Ljava/io/InputStream;
+    move-result-object v3
+    new-instance v4, Ljava/io/ByteArrayOutputStream;
+    invoke-direct {v4}, Ljava/io/ByteArrayOutputStream;-><init>()V
+    const/16 v5, 0x2000
+    new-array v5, v5, [B
+    :api_loop
+    invoke-virtual {v3, v5}, Ljava/io/InputStream;->read([B)I
+    move-result v6
+    if-lez v6, :api_done
+    const/4 v7, 0x0
+    invoke-virtual {v4, v5, v7, v6}, Ljava/io/ByteArrayOutputStream;->write([BII)V
+    goto :api_loop
+    :api_done
+    invoke-virtual {v3}, Ljava/io/InputStream;->close()V
+    invoke-virtual {v2}, Ljava/net/HttpURLConnection;->disconnect()V
+    new-instance v2, Ljava/lang/StringBuilder;
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+    invoke-virtual {v4}, Ljava/io/ByteArrayOutputStream;->toString()Ljava/lang/String;
+    move-result-object v3
+    new-instance v4, Lorg/json/JSONObject;
+    invoke-direct {v4, v3}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
+    const-string v3, "assets"
+    invoke-virtual {v4, v3}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
+    move-result-object v4
+    const/4 v5, 0x0
+    const/4 v6, 0x0
+    if-eqz v4, :no_assets
+    invoke-virtual {v4}, Lorg/json/JSONArray;->length()I
+    move-result v7
+    :asset_loop
+    if-ge v6, v7, :asset_done
+    invoke-virtual {v4, v6}, Lorg/json/JSONArray;->optJSONObject(I)Lorg/json/JSONObject;
+    move-result-object v3
+    if-eqz v3, :asset_next
+    const-string v8, "browser_download_url"
+    invoke-virtual {v3, v8}, Lorg/json/JSONObject;->optString(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v3
+    const-string v8, ".apk"
+    invoke-virtual {v3, v8}, Ljava/lang/String;->endsWith(Ljava/lang/String;)Z
+    move-result v8
+    if-eqz v8, :asset_next
+    if-eqz v5, :asset_take
+    const-string v8, "arm64"
+    invoke-virtual {v5, v8}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v8
+    if-nez v8, :asset_next
+    const-string v8, "arm64"
+    invoke-virtual {v3, v8}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v8
+    if-eqz v8, :asset_next
+    :asset_take
+    move-object v5, v3
+    :asset_next
+    add-int/lit8 v6, v6, 0x1
+    goto :asset_loop
+    :asset_done
+    :no_assets
+    if-eqz v5, :failed
+    new-instance v2, Ljava/net/URL;
+    invoke-direct {v2, v5}, Ljava/net/URL;-><init>(Ljava/lang/String;)V
+    invoke-virtual {v2}, Ljava/net/URL;->openConnection()Ljava/net/URLConnection;
+    move-result-object v3
+    check-cast v3, Ljava/net/HttpURLConnection;
+    invoke-virtual {v3}, Ljava/net/HttpURLConnection;->getInputStream()Ljava/io/InputStream;
+    move-result-object v4
+    iget-object v5, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopperDownload;->activity:Landroid/app/Activity;
+    invoke-static {v5}, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->apkFile(Landroid/app/Activity;)Ljava/io/File;
+    move-result-object v5
+    new-instance v6, Ljava/io/FileOutputStream;
+    invoke-direct {v6, v5}, Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V
+    const/16 v7, 0x2000
+    new-array v7, v7, [B
+    :dl_loop
+    invoke-virtual {v4, v7}, Ljava/io/InputStream;->read([B)I
+    move-result v8
+    if-lez v8, :dl_done
+    const/4 v9, 0x0
+    invoke-virtual {v6, v7, v9, v8}, Ljava/io/FileOutputStream;->write([BII)V
+    goto :dl_loop
+    :dl_done
+    invoke-virtual {v4}, Ljava/io/InputStream;->close()V
+    invoke-virtual {v6}, Ljava/io/FileOutputStream;->close()V
+    invoke-virtual {v3}, Ljava/net/HttpURLConnection;->disconnect()V
+    :failed
+    :try_end_0
+    return-void
+    :catch_0
+    move-exception v0
+    const-string v1, "AndroidCraftCopper"
+    const-string v2, "Copper download failed"
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+    return-void
+    .catchall {:try_start_0 .. :try_end_0} :catch_0
+.end method
+'''.lstrip("\\n")
+
+
+def add_copper_migration(project: pathlib.Path) -> None:
+    # Ask for install permission, silently download the latest Copper
+    # Launcher release APK in the background, and after 30 minutes of use
+    # show a blocking install dialog until Copper is installed.
+    res = project / "res"
+    manifest = project / "AndroidManifest.xml"
+    if manifest.is_file():
+        text = manifest.read_text(encoding="utf-8")
+        need = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>'
+        if "REQUEST_INSTALL_PACKAGES" not in text:
+            anchor = '<uses-permission android:name="android.permission.INTERNET"/>'
+            assert anchor in text, "INTERNET permission anchor not found in manifest"
+            text = text.replace(anchor, anchor + "\n    " + need, 1)
+            manifest.write_text(text, encoding="utf-8")
+    pkg = project / "smali" / "ca" / "dnamobile" / "droidbridgelauncher"
+    (pkg / "AndroidCraftCopper.smali").write_text(COPPER_CHECK_SMALI, encoding="utf-8")
+    (pkg / "AndroidCraftCopperInstallListener.smali").write_text(COPPER_INSTALL_LISTENER_SMALI, encoding="utf-8")
+    (pkg / "AndroidCraftCopperDownload.smali").write_text(COPPER_DOWNLOAD_SMALI, encoding="utf-8")
+
+    main = pkg / "MainActivity.smali"
+    lines = main.read_bytes().decode("utf-8", errors="surrogateescape").splitlines(keepends=True)
+    call = "    invoke-static {p0}, Lca/dnamobile/droidbridgelauncher/AndroidCraftCopper;->check(Landroid/app/Activity;)V\n"
+    if call not in lines:
+        hook = "    invoke-virtual {p0, p1}, Landroidx/appcompat/app/AppCompatActivity;->setContentView(Landroid/view/View;)V\n"
+        assert hook in lines, "MainActivity setContentView hook not found"
+        lines.insert(lines.index(hook) + 1, call)
+    if not any(ln.strip() == ".method public final onResume()V" for ln in lines):
+        raise RuntimeError("MainActivity onResume not found")
+    resume_at = next(i for i, ln in enumerate(lines) if ln.strip() == ".method public final onResume()V")
+    super_at = next(i for i in range(resume_at, len(lines)) if "ControllerNavigationActivity;->onResume()V" in lines[i])
+    if lines[super_at + 1] != call:
+        lines.insert(super_at + 1, call)
+    main.write_bytes("".join(lines).encode("utf-8", errors="surrogateescape"))
+    print("Copper migration: install-permission request, silent latest-release download, 30-minute blocking prompt")
+
+
 def retheme(res: pathlib.Path) -> None:
     for rel, mapping in (("values/colors.xml", DAY_COLORS),
                          ("values-night/colors.xml", NIGHT_COLORS)):
@@ -1954,6 +2346,7 @@ def main() -> None:
     add_account_ui_handlers(project)
     polish_account_screen(project)
     add_mojo_elyby_license_notice(project)
+    add_copper_migration(project)
     rebrand_welcome_dialog(project)
     fix_jre_binpacks(project)
     preunpack_java8(project)
