@@ -72,8 +72,8 @@ workflow with *create_release* enabled. The signed release job needs these
 repository secrets: `RELEASE_KEYSTORE_BASE64` (base64-encoded keystore),
 `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`, and
 `RELEASE_STORE_PASSWORD`. It zipaligns, signs with `apksigner`, verifies
-the certificate, uploads the APK artifact, and creates a GitHub Release
-with the signed APK attached.
+the certificate, and uploads the signed APK as a workflow artifact
+(`AndroidCraft-<tag>-release`). No GitHub Release is created.
 
 ## Current roadmap
 - [x] Instance system

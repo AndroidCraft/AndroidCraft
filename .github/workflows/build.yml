@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       create_release:
-        description: 'Also build a signed release and create a GitHub Release'
+        description: 'Also build a signed release APK (uploaded as a workflow artifact)'
         type: boolean
         default: false
       release_tag:
@@ -123,8 +123,6 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/') || inputs.create_release
     needs: build-apk
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     env:
       RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
     steps:
@@ -223,11 +221,3 @@ jobs:
           name: AndroidCraft-${{ env.RELEASE_TAG }}-release
           path: build/AndroidCraft-${{ env.RELEASE_TAG }}.apk
           if-no-files-found: error
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          name: AndroidCraft ${{ env.RELEASE_TAG }}
-          generate_release_notes: true
-          files: build/AndroidCraft-${{ env.RELEASE_TAG }}.apk
