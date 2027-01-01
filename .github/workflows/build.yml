@@ -112,15 +112,14 @@ jobs:
           path: build/AndroidCraft-1.0.0-debug.apk
           if-no-files-found: error
 
-  # Signed release: runs on version tags (v1.0.0) or when manually dispatched
-  # with create_release=true. Requires these repo secrets (Settings > Secrets
+  # Signed release: runs on every push (and manual dispatch). Requires these
+  # repo secrets (Settings > Secrets
   # and variables > Actions):
   #   RELEASE_KEYSTORE_BASE64 - base64-encoded .keystore file
   #   RELEASE_KEY_ALIAS       - key alias inside the keystore
   #   RELEASE_KEY_PASSWORD    - password for the key
   #   RELEASE_STORE_PASSWORD  - password for the keystore
   release:
-    if: startsWith(github.ref, 'refs/tags/') || inputs.create_release
     needs: build-apk
     runs-on: ubuntu-latest
     env:
