@@ -2510,12 +2510,15 @@ def fix_github_play_links(project: pathlib.Path) -> None:
     # 5. No-op the Play entry points in LQ0/w: X(Activity) opens the Play
     # Store listing; l(Activity,Z) runs the Play in-app-update flow (also
     # used by the startup auto-check).
+    # Match the .class declaration line itself: other classes can mention
+    # LQ0/w; in their first lines, and sorted order differs between
+    # case-insensitive (Windows) and case-sensitive (Linux CI) filesystems.
     target = None
     for f in sorted(smali.rglob("*.smali")):
-        head = read(f)[:400]
-        if "LQ0/w;" in head and ".class" in head:
+        first = read(f).splitlines()[0].strip() if f.stat().st_size else ""
+        if first.startswith(".class") and first.endswith(" LQ0/w;"):
+            assert target is None, f"multiple LQ0/w class files: {target}, {f}"
             target = f
-            break
     assert target is not None, "LQ0/w class not found"
     lines = read(target).splitlines(keepends=True)
     for sig in (".method public static X(Landroid/app/Activity;)V",
