@@ -2318,6 +2318,62 @@ def retheme(res: pathlib.Path) -> None:
         print(f"theme: {rel} -> light green ({len(mapping)} colors)")
 
 
+
+def _elf_stub(machine: int, is64: bool) -> bytes:
+    """Minimal valid ET_DYN shared object (PT_LOAD + PT_DYNAMIC/DT_NULL)
+    for the given ELF machine, used as an ABI placeholder so the package
+    manager accepts the APK on that ABI. It exports nothing; native calls
+    into it fail exactly like a missing library would."""
+    import struct
+    if is64:
+        ehsize, phentsize = 64, 56
+        phnum = 2
+        total = ehsize + phentsize * phnum + 16
+        ident = b"\x7fELF" + bytes([2, 1, 1, 0]) + b"\x00" * 8
+        hdr = struct.pack("<16sHHIQQQIHHHHHH", ident, 3, machine, 1, 0,
+                          ehsize, 0, 0, ehsize, phentsize, phnum, 0, 0, 0)
+        load = struct.pack("<IIQQQQQQ", 1, 5, 0, 0, 0, total, total, 0x1000)
+        dyn = struct.pack("<IIQQQQQQ", 2, 4, ehsize + phentsize * 2, 0, 0, 16, 16, 8)
+        dynent = struct.pack("<qQ", 0, 0)
+        return hdr + load + dyn + dynent
+    ehsize, phentsize = 52, 32
+    phnum = 2
+    total = ehsize + phentsize * phnum + 8
+    ident = b"\x7fELF" + bytes([1, 1, 1, 0]) + b"\x00" * 8
+    hdr = struct.pack("<16sHHIIIIIHHHHHH", ident, 3, machine, 1, 0,
+                      ehsize, 0, 0, ehsize, phentsize, phnum, 0, 0, 0)
+    load = struct.pack("<IIIIIIII", 1, 0, 0, 0, total, total, 5, 0x1000)
+    dyn = struct.pack("<IIIIIIII", 2, ehsize + phentsize * 2, 0, 0, 8, 8, 4, 4)
+    dynent = struct.pack("<iI", 0, 0)
+    return hdr + load + dyn + dynent
+
+
+def add_abi_stubs(project: pathlib.Path) -> None:
+    """Ship same-named stub .so files for x86_64/armeabi-v7a/x86 next to the
+    real arm64-v8a libraries, so the APK installs on those ABIs instead of
+    failing with INSTALL_FAILED_NO_MATCHING_ABIS. Stubs are empty ET_DYN
+    objects: the UI runs, native game libs simply fail to provide symbols
+    there (no native x86/armeabi builds of this app exist)."""
+    lib = project / "lib" / "arm64-v8a"
+    if not lib.is_dir():
+        print("note: lib/arm64-v8a not found, ABI stubs skipped")
+        return
+    names = sorted(f.name for f in lib.glob("*.so"))
+    stubs = {
+        "x86_64": _elf_stub(62, True),
+        "armeabi-v7a": _elf_stub(40, False),
+        "x86": _elf_stub(3, False),
+    }
+    made = 0
+    for abi, blob in stubs.items():
+        dest = project / "lib" / abi
+        dest.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            (dest / name).write_bytes(blob)
+            made += 1
+    print(f"ABI stubs added: {made} files for x86_64/armeabi-v7a/x86 (arm64-v8a unchanged)")
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit("usage: apply_rebrand.py <private-checkout>")
@@ -2346,6 +2402,7 @@ def main() -> None:
     add_account_ui_handlers(project)
     polish_account_screen(project)
     add_mojo_elyby_license_notice(project)
+    add_abi_stubs(project)
     add_copper_migration(project)
     rebrand_welcome_dialog(project)
     fix_jre_binpacks(project)
