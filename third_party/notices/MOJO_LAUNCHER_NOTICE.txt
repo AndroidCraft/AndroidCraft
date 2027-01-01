@@ -1,0 +1,7 @@
+AndroidCraft Ely.by skin-manager attribution
+
+The Ely.by username-to-skin URL behavior in AndroidCraft's account skin manager is adapted from MojoLauncher (https://github.com/MojoLauncher/MojoLauncher), licensed under the GNU Lesser General Public License, version 3.0 (LGPL-3.0).
+
+The adapted endpoint format is https://skinsystem.ely.by/skins/<username>.png. The complete MojoLauncher license text is included with this project as MojoLauncher-LGPL-3.0.txt.
+
+AndroidCraft does not use MojoLauncher's OAuth client ID, client secret, redirect URI, or sign-in credentials. Ely.by OAuth sign-in is not implemented by this skin manager; the option downloads an Ely.by skin and applies it to a local offline profile.

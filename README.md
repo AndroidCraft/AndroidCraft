@@ -28,10 +28,11 @@ and launch straight into the game — no PC needed.
 - **Offline accounts** — create local offline profiles with any username
   and play with **no Microsoft sign-in required** (sign-in is only needed
   for online/premium servers). Like Mojo Launcher's local accounts.
-- **Custom & Ely.by skins** — attach a custom skin PNG to offline
-  accounts, including skins downloaded from **Ely.by**
-  (skinsystem.ely.by): save the PNG and pick it in account settings.
-  Microsoft accounts keep their official skin/cape handling.
+- **Skin manager** — import a local PNG for the active offline profile, or
+  add an Ely.by username to download and apply its skin from
+  `https://skinsystem.ely.by/skins/<username>.png`. Microsoft accounts keep
+  their official skin/cape handling. Ely.by online OAuth login is separate;
+  this option manages Ely.by skins and a local profile.
 - **Bundled Java runtimes** — Java 8, 17, 21 and 25 included, installed
   on first launch; the right runtime is picked per game version.
 - **Renderers & performance** — OpenGL and Vulkan renderer options
@@ -57,8 +58,9 @@ and launch straight into the game — no PC needed.
 - Android 8.0 (API 26) or newer, 64-bit (arm64) device
 - At least ~1 GB free storage for the first-time component install
   (Java runtimes, libraries, game files)
-- A Microsoft account that owns Minecraft: Java Edition
-- Internet connection for downloads (installs, updates, sign-in)
+- Microsoft sign-in is optional for offline profiles; online Minecraft
+  services may require a Microsoft account that owns Java Edition.
+- Internet is needed for downloads, updates, and Ely.by skin fetching.
 
 ## Install
 
@@ -67,15 +69,21 @@ and launch straight into the game — no PC needed.
    channel) and allow installs from your browser/files app.
 2. Open AndroidCraft and let the first-launch setup finish — it installs
    the Java runtimes and support components.
-3. Sign in with your Microsoft account, pick a version, hit play.
+3. Add an offline profile (or optionally sign in with Microsoft), pick a
+   version, and hit play.
 
 ## Credits
 
 AndroidCraft stands on the shoulders of the Android Minecraft-launcher
 scene. Special thanks to:
 
-- **Mojo Launcher** — ideas and groundwork from the Mojo Launcher
-  project.
+- **[Mojo Launcher](https://github.com/MojoLauncher/MojoLauncher)** —
+  credited for Android launcher account/profile UX and the Ely.by skin URL
+  behavior adapted from its `AuthType` implementation. MojoLauncher is
+  LGPL-3.0; this project includes that license at
+  [`third_party/licenses/MojoLauncher-LGPL-3.0.txt`](third_party/licenses/MojoLauncher-LGPL-3.0.txt)
+  and an in-app third-party notice. No Mojo OAuth client credentials are
+  reused; Ely.by skin fetching is separate from Ely.by OAuth sign-in.
 - **[PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)**
   — the PojavLauncher team and contributors, whose work on running Java
   Edition on Android (runtime patching, Caciocavallo/AWT bridging, LWJGL

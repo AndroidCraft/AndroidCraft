@@ -9,13 +9,13 @@ What it does:
      becomes "AndroidCraft" (text content only; resource names/IDs untouched).
   2. File names: res/asset files whose names contained the old name are
      renamed to androidcraft names (resource references in res XML,
-     public.xml — IDs unchanged — the manifest, apktool.yml and smali string
+     public.xml â€” IDs unchanged â€” the manifest, apktool.yml and smali string
      literals are updated to match). Native .so files and smali *class*
      file names are not renamed (see 3): the .so files reference each other
      by filename (SONAME/DT_NEEDED/dlopen), and class names are referenced
      by type descriptors throughout the dex.
   3. Package: the app package becomes com.androidcraft.launch everywhere it
-     is referenced as a *package/string* — manifest package attribute,
+     is referenced as a *package/string* â€” manifest package attribute,
      provider authorities, the signature permission, intent actions, the
      Microsoft auth redirect scheme (androidcraft://auth), and every quoted
      "...old.package..." string literal in smali (intent extras/actions,
@@ -122,8 +122,8 @@ STRING_OVERRIDES = {
     "account_profile_controls_hint":
         "Choose a local profile without signing in. Import an Ely.by skin PNG "
         "for an offline profile; Microsoft sign-in is optional for online play.",
-    "status_signed_out": "Offline profile ready — Microsoft sign-in is optional",
-    "status_signed_out_offline_unlocked": "Offline profile ready — choose or add an account",
+    "status_signed_out": "Offline profile ready â€” Microsoft sign-in is optional",
+    "status_signed_out_offline_unlocked": "Offline profile ready â€” choose or add an account",
     "status_signed_in": "Active profile: %1$s",
     "settings_account_title": "Accounts and profiles",
     "button_sign_in": "Microsoft account (optional)",
@@ -376,7 +376,7 @@ def remove_pairip(project: pathlib.Path) -> None:
 
 def remove_signature_check(project: pathlib.Path) -> None:
     """Force-remove the app's own signature self-check ("App integrity
-    check failed — not signed by DNA Mobile Applications"). The single
+    check failed â€” not signed by DNA Mobile Applications"). The single
     predicate LL0/f;->x(Context)Z compares the signing certificate against
     the hardcoded release cert hash; every gate (dialog, toast, account
     trust) funnels through it. Make it return true immediately."""
@@ -450,7 +450,7 @@ def fix_broken_drawables(project: pathlib.Path) -> None:
     selector drawables (items became android:drawable="@null" / bitmaps
     with android:src="@null"). Recompiling them produces selectors that
     crash StateListDrawable.inflate ("<item> tag requires a 'drawable'
-    attribute or child tag") — e.g. SwitchMaterial in the launch screen.
+    attribute or child tag") â€” e.g. SwitchMaterial in the launch screen.
     Repair: real oval thumbs for switch/seekbar, transparent replacements
     everywhere else."""
     res = project / "res"
@@ -529,6 +529,33 @@ def remove_entitlement_gates(project: pathlib.Path) -> None:
         f.write_bytes("".join(out).encode("utf-8", errors="surrogateescape"))
     assert patched == 3, f"expected M/N throws and d() trust predicate patched, got {patched}"
     print("Microsoft gates removed: downloads/launch no-op; shared account trust predicate returns true")
+
+    # The Home content buttons ask LN0/n;->S0(k1), which was just
+    # m1411s(activeAccount): Microsoft type + token fields required.
+    # Browse Mods/Modpacks/Import must not sign users in first.
+    patched_s0 = 0
+    for f in sorted((project / "smali").rglob("*.smali")):
+        raw = f.read_bytes().decode("utf-8", errors="surrogateescape")
+        if ".method public static S0(Ls0/k1;)Z" not in raw:
+            continue
+        lines = raw.splitlines(keepends=True)
+        out = []
+        i = 0
+        while i < len(lines):
+            out.append(lines[i])
+            if lines[i].strip() == ".method public static S0(Ls0/k1;)Z":
+                i += 1
+                if i < len(lines) and lines[i].strip().startswith(".locals"):
+                    out.append(lines[i])
+                    _ = i
+                    i += 1
+                out.append("    const/4 v0, 0x1\n    return v0\n")
+                patched_s0 += 1
+                continue
+            i += 1
+        f.write_bytes("".join(out).encode("utf-8", errors="surrogateescape"))
+    assert patched_s0 == 1, f"expected LN0/n S0 content gate patched, got {patched_s0}"
+    print("content browsing gate removed: Mods/Modpacks/Import no longer require Microsoft")
 
 
 ACCOUNT_MANAGER_SMALI = r'''
@@ -748,8 +775,178 @@ SKIN_IMPORT_SMALI = r'''
 .end method
 '''.lstrip("\n")
 
-# (key, value-register) pairs written into the saved account JSON;
-# value "name"=v1 (username), "uuid"=v2, "empty"="", "none"="none".
+ELYBY_SKIN_MANAGER_SMALI = r'''
+.class public final Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;
+.super Ljava/lang/Object;
+.implements Ljava/lang/Runnable;
+.field private final activity:Landroid/app/Activity;
+.field private final username:Ljava/lang/String;
+.method public constructor <init>(Landroid/app/Activity;Ljava/lang/String;)V
+    .locals 0
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    iput-object p1, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->activity:Landroid/app/Activity;
+    iput-object p2, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->username:Ljava/lang/String;
+    return-void
+.end method
+.method public run()V
+    .locals 16
+    :try_start_0
+    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->activity:Landroid/app/Activity;
+    iget-object v1, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->username:Ljava/lang/String;
+    new-instance v2, Ljava/lang/StringBuilder;
+    const-string v3, "https://skinsystem.ely.by/skins/"
+    invoke-direct {v2, v3}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+    invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v3, ".png"
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v2
+    new-instance v3, Ljava/net/URL;
+    invoke-direct {v3, v2}, Ljava/net/URL;-><init>(Ljava/lang/String;)V
+    invoke-virtual {v3}, Ljava/net/URL;->openConnection()Ljava/net/URLConnection;
+    move-result-object v4
+    check-cast v4, Ljava/net/HttpURLConnection;
+    const/16 v5, 0x2710
+    invoke-virtual {v4, v5}, Ljava/net/URLConnection;->setConnectTimeout(I)V
+    invoke-virtual {v4, v5}, Ljava/net/URLConnection;->setReadTimeout(I)V
+    invoke-virtual {v4}, Ljava/net/URLConnection;->connect()V
+    invoke-virtual {v4}, Ljava/net/HttpURLConnection;->getInputStream()Ljava/io/InputStream;
+    move-result-object v6
+    invoke-virtual {v0}, Landroid/app/Activity;->getFilesDir()Ljava/io/File;
+    move-result-object v7
+    new-instance v8, Ljava/io/File;
+    const-string v9, "user_skin"
+    invoke-direct {v8, v7, v9}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    invoke-virtual {v8}, Ljava/io/File;->mkdirs()Z
+    new-instance v7, Ljava/io/File;
+    new-instance v9, Ljava/lang/StringBuilder;
+    const-string v10, "elyby-"
+    invoke-direct {v9, v10}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+    invoke-virtual {v9, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v10, ".png"
+    invoke-virtual {v9, v10}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v9}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v9
+    invoke-direct {v7, v8, v9}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    new-instance v8, Ljava/io/FileOutputStream;
+    invoke-direct {v8, v7}, Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V
+    const/16 v9, 0x2000
+    new-array v9, v9, [B
+    :read_loop
+    invoke-virtual {v6, v9}, Ljava/io/InputStream;->read([B)I
+    move-result v10
+    if-lez v10, :read_done
+    const/4 v11, 0x0
+    invoke-virtual {v8, v9, v11, v10}, Ljava/io/FileOutputStream;->write([BII)V
+    goto :read_loop
+    :read_done
+    invoke-virtual {v6}, Ljava/io/InputStream;->close()V
+    invoke-virtual {v8}, Ljava/io/FileOutputStream;->close()V
+    invoke-virtual {v4}, Ljava/net/HttpURLConnection;->disconnect()V
+    const-string v9, "java_launcher_accounts"
+    const/4 v10, 0x0
+    invoke-virtual {v0, v9, v10}, Landroid/app/Activity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    move-result-object v11
+    const-string v9, "active_account_json"
+    const-string v10, "{}"
+    invoke-interface {v11, v9, v10}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v10
+    new-instance v12, Lorg/json/JSONObject;
+    invoke-direct {v12, v10}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
+    const-string v9, "offlineSkinPath"
+    invoke-virtual {v7}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
+    move-result-object v10
+    invoke-virtual {v12, v9, v10}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    const-string v9, "offlineSkinModel"
+    const-string v10, "classic"
+    invoke-virtual {v12, v9, v10}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    const-string v9, "androidcraft_offline_profiles"
+    const-string v10, "[]"
+    invoke-interface {v11, v9, v10}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v10
+    new-instance v13, Lorg/json/JSONArray;
+    invoke-direct {v13, v10}, Lorg/json/JSONArray;-><init>(Ljava/lang/String;)V
+    const-string v9, "accountId"
+    invoke-virtual {v12, v9}, Lorg/json/JSONObject;->optString(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v5
+    const/4 v14, 0x0
+    invoke-virtual {v13}, Lorg/json/JSONArray;->length()I
+    move-result v15
+    :profile_loop
+    if-ge v14, v15, :profile_done
+    invoke-virtual {v13, v14}, Lorg/json/JSONArray;->optJSONObject(I)Lorg/json/JSONObject;
+    move-result-object v9
+    if-eqz v9, :profile_next
+    const-string v10, "accountId"
+    invoke-virtual {v9, v10}, Lorg/json/JSONObject;->optString(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v10
+    invoke-virtual {v5, v10}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v10
+    if-eqz v10, :profile_next
+    invoke-virtual {v13, v14, v12}, Lorg/json/JSONArray;->put(ILjava/lang/Object;)Lorg/json/JSONArray;
+    :profile_next
+    add-int/lit8 v14, v14, 0x1
+    goto :profile_loop
+    :profile_done
+    invoke-interface {v11}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v11
+    const-string v9, "active_account_json"
+    invoke-virtual {v12}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
+    move-result-object v10
+    invoke-interface {v11, v9, v10}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    const-string v9, "androidcraft_offline_profiles"
+    invoke-virtual {v13}, Lorg/json/JSONArray;->toString()Ljava/lang/String;
+    move-result-object v10
+    invoke-interface {v11, v9, v10}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    invoke-interface {v11}, Landroid/content/SharedPreferences$Editor;->apply()V
+    const-string v9, "Ely.by skin downloaded for "
+    invoke-static {v9, v1}, Lk/E;->A(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v9
+    new-instance v10, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;
+    invoke-direct {v10, v0, v9}, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;-><init>(Landroid/app/Activity;Ljava/lang/String;)V
+    invoke-virtual {v0, v10}, Landroid/app/Activity;->runOnUiThread(Ljava/lang/Runnable;)V
+    :catch_0
+    move-exception v1
+    const-string v2, "AndroidCraftElySkin"
+    const-string v3, "Could not download Ely.by skin"
+    invoke-static {v2, v3, v1}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->activity:Landroid/app/Activity;
+    new-instance v2, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;
+    const-string v3, "Could not download that Ely.by skin. Check the username and connection."
+    invoke-direct {v2, v0, v3}, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;-><init>(Landroid/app/Activity;Ljava/lang/String;)V
+    invoke-virtual {v0, v2}, Landroid/app/Activity;->runOnUiThread(Ljava/lang/Runnable;)V
+    return-void
+    .catchall {:try_start_0 .. :try_end_0} :catch_0
+.end method
+'''.lstrip("\\n")
+
+SKIN_REFRESH_SMALI = r'''
+.class public final Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;
+.super Ljava/lang/Object;
+.implements Ljava/lang/Runnable;
+.field private final activity:Landroid/app/Activity;
+.field private final message:Ljava/lang/String;
+.method public constructor <init>(Landroid/app/Activity;Ljava/lang/String;)V
+    .locals 0
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    iput-object p1, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;->activity:Landroid/app/Activity;
+    iput-object p2, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;->message:Ljava/lang/String;
+    return-void
+.end method
+.method public run()V
+    .locals 3
+    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;->activity:Landroid/app/Activity;
+    iget-object v1, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;->message:Ljava/lang/String;
+    const/4 v2, 0x1
+    invoke-static {v0, v1, v2}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
+    move-result-object v1
+    invoke-virtual {v1}, Landroid/widget/Toast;->show()V
+    invoke-virtual {v0}, Landroid/app/Activity;->recreate()V
+    return-void
+.end method
+'''.lstrip("\\n")
+
+
 _ACCOUNT_JSON_PUTS = [
     ("accountType", "offline"), ("accountId", "uuid"), ("email", "empty"),
     ("displayName", "name"), ("idToken", "empty"), ("accessToken", "empty"),
@@ -864,6 +1061,15 @@ def _account_save_smali() -> str:
     invoke-interface {{v4, v5, v3}}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
     invoke-interface {{v4}}, Landroid/content/SharedPreferences$Editor;->apply()V
     iget-boolean v5, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSaveListener;->ely:Z
+    if-eqz v5, :skin_fetch_started
+    new-instance v6, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;
+    invoke-direct {{v6, v0, v1}}, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;-><init>(Landroid/app/Activity;Ljava/lang/String;)V
+    new-instance v7, Ljava/lang/Thread;
+    const-string v5, "AndroidCraft Ely.by skin download"
+    invoke-direct {{v7, v6, v5}}, Ljava/lang/Thread;-><init>(Ljava/lang/Runnable;Ljava/lang/String;)V
+    invoke-virtual {{v7}}, Ljava/lang/Thread;->start()V
+    :skin_fetch_started
+    iget-boolean v5, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSaveListener;->ely:Z
     if-eqz v5, :local_toast
     const-string v3, "Ely.by account saved: "
     goto :toast_build
@@ -893,6 +1099,153 @@ def _account_save_smali() -> str:
 .end method
 '''.lstrip("\n")
 
+
+ELY_SKIN_DOWNLOADER_SMALI = r'''
+.class public final Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;
+.super Ljava/lang/Object;
+.implements Ljava/lang/Runnable;
+.field private final activity:Landroid/app/Activity;
+.field private final username:Ljava/lang/String;
+.method public constructor <init>(Landroid/app/Activity;Ljava/lang/String;)V
+    .locals 0
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    iput-object p1, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->activity:Landroid/app/Activity;
+    iput-object p2, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->username:Ljava/lang/String;
+    return-void
+.end method
+.method public run()V
+    .locals 16
+    :try_start_0
+    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->activity:Landroid/app/Activity;
+    iget-object v1, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->username:Ljava/lang/String;
+    new-instance v2, Ljava/lang/StringBuilder;
+    const-string v3, "https://skinsystem.ely.by/skins/"
+    invoke-direct {v2, v3}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+    invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v3, ".png"
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v2
+    new-instance v3, Ljava/net/URL;
+    invoke-direct {v3, v2}, Ljava/net/URL;-><init>(Ljava/lang/String;)V
+    invoke-virtual {v3}, Ljava/net/URL;->openConnection()Ljava/net/URLConnection;
+    move-result-object v4
+    check-cast v4, Ljava/net/HttpURLConnection;
+    const/16 v5, 0x2710
+    invoke-virtual {v4, v5}, Ljava/net/URLConnection;->setConnectTimeout(I)V
+    invoke-virtual {v4, v5}, Ljava/net/URLConnection;->setReadTimeout(I)V
+    invoke-virtual {v4}, Ljava/net/URLConnection;->connect()V
+    invoke-virtual {v4}, Ljava/net/HttpURLConnection;->getInputStream()Ljava/io/InputStream;
+    move-result-object v6
+    invoke-virtual {v0}, Landroid/app/Activity;->getFilesDir()Ljava/io/File;
+    move-result-object v7
+    new-instance v8, Ljava/io/File;
+    const-string v9, "user_skin"
+    invoke-direct {v8, v7, v9}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    invoke-virtual {v8}, Ljava/io/File;->mkdirs()Z
+    new-instance v7, Ljava/io/File;
+    new-instance v9, Ljava/lang/StringBuilder;
+    const-string v10, "elyby-"
+    invoke-direct {v9, v10}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+    invoke-virtual {v9, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v10, ".png"
+    invoke-virtual {v9, v10}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v9}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v9
+    invoke-direct {v7, v8, v9}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    new-instance v8, Ljava/io/FileOutputStream;
+    invoke-direct {v8, v7}, Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V
+    const/16 v9, 0x2000
+    new-array v9, v9, [B
+    :read_loop
+    invoke-virtual {v6, v9}, Ljava/io/InputStream;->read([B)I
+    move-result v10
+    if-lez v10, :read_done
+    const/4 v11, 0x0
+    invoke-virtual {v8, v9, v11, v10}, Ljava/io/FileOutputStream;->write([BII)V
+    goto :read_loop
+    :read_done
+    invoke-virtual {v6}, Ljava/io/InputStream;->close()V
+    invoke-virtual {v8}, Ljava/io/FileOutputStream;->close()V
+    invoke-virtual {v4}, Ljava/net/HttpURLConnection;->disconnect()V
+    const-string v9, "java_launcher_accounts"
+    const/4 v10, 0x0
+    invoke-virtual {v0, v9, v10}, Landroid/app/Activity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    move-result-object v11
+    const-string v9, "active_account_json"
+    const-string v10, "{}"
+    invoke-interface {v11, v9, v10}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v10
+    new-instance v12, Lorg/json/JSONObject;
+    invoke-direct {v12, v10}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
+    const-string v9, "offlineSkinPath"
+    invoke-virtual {v7}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
+    move-result-object v10
+    invoke-virtual {v12, v9, v10}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    const-string v9, "offlineSkinModel"
+    const-string v10, "classic"
+    invoke-virtual {v12, v9, v10}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    const-string v9, "androidcraft_offline_profiles"
+    const-string v10, "[]"
+    invoke-interface {v11, v9, v10}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v10
+    new-instance v13, Lorg/json/JSONArray;
+    invoke-direct {v13, v10}, Lorg/json/JSONArray;-><init>(Ljava/lang/String;)V
+    const-string v9, "accountId"
+    invoke-virtual {v12, v9}, Lorg/json/JSONObject;->optString(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v5
+    const/4 v14, 0x0
+    invoke-virtual {v13}, Lorg/json/JSONArray;->length()I
+    move-result v15
+    :profile_loop
+    if-ge v14, v15, :profile_done
+    invoke-virtual {v13, v14}, Lorg/json/JSONArray;->optJSONObject(I)Lorg/json/JSONObject;
+    move-result-object v9
+    if-eqz v9, :profile_next
+    const-string v10, "accountId"
+    invoke-virtual {v9, v10}, Lorg/json/JSONObject;->optString(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v10
+    invoke-virtual {v5, v10}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v10
+    if-eqz v10, :profile_next
+    invoke-virtual {v13, v14, v12}, Lorg/json/JSONArray;->put(ILjava/lang/Object;)Lorg/json/JSONArray;
+    :profile_next
+    add-int/lit8 v14, v14, 0x1
+    goto :profile_loop
+    :profile_done
+    invoke-interface {v11}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v11
+    const-string v9, "active_account_json"
+    invoke-virtual {v12}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
+    move-result-object v10
+    invoke-interface {v11, v9, v10}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    const-string v9, "androidcraft_offline_profiles"
+    invoke-virtual {v13}, Lorg/json/JSONArray;->toString()Ljava/lang/String;
+    move-result-object v10
+    invoke-interface {v11, v9, v10}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    invoke-interface {v11}, Landroid/content/SharedPreferences$Editor;->apply()V
+    const-string v9, "Ely.by skin downloaded for "
+    invoke-static {v9, v1}, Lk/E;->A(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v9
+    new-instance v10, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;
+    invoke-direct {v10, v0, v9}, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;-><init>(Landroid/app/Activity;Ljava/lang/String;)V
+    invoke-virtual {v0, v10}, Landroid/app/Activity;->runOnUiThread(Ljava/lang/Runnable;)V
+    return-void
+    :catch_0
+    move-exception v1
+    const-string v2, "AndroidCraftElySkin"
+    const-string v3, "Could not download Ely.by skin"
+    invoke-static {v2, v3, v1}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->activity:Landroid/app/Activity;
+    new-instance v2, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;
+    const-string v3, "Could not download that Ely.by skin. Check the username and connection."
+    invoke-direct {v2, v0, v3}, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;-><init>(Landroid/app/Activity;Ljava/lang/String;)V
+    invoke-virtual {v0, v2}, Landroid/app/Activity;->runOnUiThread(Ljava/lang/Runnable;)V
+    return-void
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catch_0
+.end method
+'''.lstrip("\\n")
 
 def add_local_ely_accounts(project: pathlib.Path) -> None:
     """Add separate Offline and Ely.by choices to the settings account
@@ -1001,7 +1354,8 @@ def add_local_ely_accounts(project: pathlib.Path) -> None:
         btext = builder.read_text(encoding="utf-8", errors="surrogateescape")
         old_gate = ("    invoke-virtual {v0}, LJ0/z;->Q()Z\n\n"
                     "    move-result v6\n\n"
-                    "    if-eqz v6, :cond_c")
+                    "    if-eqz v6, :cond_c\n\n"
+                    "    if-nez v6, :cond_0")
         new_gate = ("    invoke-virtual {v0}, LJ0/z;->Q()Z\n\n"
                     "    move-result v6\n\n"
                     "    if-eqz v6, :androidcraft_offline_check\n\n"
@@ -1012,7 +1366,8 @@ def add_local_ely_accounts(project: pathlib.Path) -> None:
                     "    invoke-virtual {v7}, Lw0/a;->g()Z\n\n"
                     "    move-result v7\n\n"
                     "    if-eqz v7, :cond_c\n\n"
-                    "    goto :cond_0")
+                    "    if-nez v7, :cond_0\n\n"
+                    "    goto :cond_c")
         if old_gate in btext:
             builder.write_text(btext.replace(old_gate, new_gate, 1), encoding="utf-8", errors="surrogateescape")
         else:
@@ -1032,6 +1387,10 @@ def add_local_ely_accounts(project: pathlib.Path) -> None:
         ACCOUNT_MENU_SMALI, encoding="utf-8")
     (pkg_dir / "AndroidCraftSkinImport.smali").write_text(
         SKIN_IMPORT_SMALI, encoding="utf-8")
+    (pkg_dir / "AndroidCraftElySkinDownload.smali").write_text(
+        ELYBY_SKIN_MANAGER_SMALI, encoding="utf-8")
+    (pkg_dir / "AndroidCraftSkinRefresh.smali").write_text(
+        SKIN_REFRESH_SMALI, encoding="utf-8")
 
     # 5) Activity callbacks shared by Home and Settings.
     act = pkg_dir / "LauncherSettingsActivity.smali"
@@ -1198,6 +1557,35 @@ def add_account_ui_handlers(project: pathlib.Path) -> None:
 .end method
 ''',
     }
+    ely_method = '''
+.method public onAndroidCraftElyByClick(Landroid/view/View;)V
+    .locals 4
+    new-instance v0, Landroid/widget/EditText;
+    invoke-direct {v0, p0}, Landroid/widget/EditText;-><init>(Landroid/content/Context;)V
+    const-string v1, "Ely.by username"
+    invoke-virtual {v0, v1}, Landroid/widget/EditText;->setHint(Ljava/lang/CharSequence;)V
+    const/4 v1, 0x1
+    invoke-virtual {v0, v1}, Landroid/widget/EditText;->setSingleLine(Z)V
+    invoke-virtual {v0, v1}, Landroid/widget/EditText;->setInputType(I)V
+    new-instance v1, Landroid/app/AlertDialog$Builder;
+    invoke-direct {v1, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+    const-string v2, "Ely.by skin manager"
+    invoke-virtual {v1, v2}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+    const-string v2, "Add a local profile using your Ely.by username and fetch its skin from the Ely.by skin system. This does not sign you in to Ely.by online services; Microsoft sign-in is optional."
+    invoke-virtual {v1, v2}, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+    invoke-virtual {v1, v0}, Landroid/app/AlertDialog$Builder;->setView(Landroid/view/View;)Landroid/app/AlertDialog$Builder;
+    new-instance v2, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSaveListener;
+    const/4 v3, 0x1
+    invoke-direct {v2, p0, v0, v3}, Lca/dnamobile/droidbridgelauncher/AndroidCraftAccountSaveListener;-><init>(Landroid/app/Activity;Landroid/widget/EditText;Z)V
+    const-string v3, "Add Ely.by skin profile"
+    invoke-virtual {v1, v3, v2}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    const-string v2, "Cancel"
+    const/4 v3, 0x0
+    invoke-virtual {v1, v2, v3}, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    invoke-virtual {v1}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
+    return-void
+.end method
+'''.lstrip("\\n")
     for name in ("LauncherSettingsActivity", "MainActivity"):
         f = pkg / f"{name}.smali"
         raw = f.read_bytes().decode("utf-8", errors="surrogateescape")
@@ -1205,6 +1593,13 @@ def add_account_ui_handlers(project: pathlib.Path) -> None:
             if marker.split("(")[0] in raw:
                 continue
             raw = raw.rstrip() + "\n" + body
+        # Replace the earlier placeholder Ely handler with the working
+        # username -> Ely.by skin-system downloader flow.
+        sig = ".method public onAndroidCraftElyByClick(Landroid/view/View;)V"
+        start = raw.find(sig)
+        if start >= 0:
+            end = raw.find(".end method", start) + len(".end method")
+            raw = raw[:start] + ely_method + raw[end:]
         f.write_bytes(raw.encode("utf-8", errors="surrogateescape"))
 
     # The Home player-head action used to launch Microsoft OAuth immediately.
@@ -1418,7 +1813,7 @@ def rebrand_welcome_dialog(project: pathlib.Path) -> None:
 
 def preunpack_java8(project: pathlib.Path) -> None:
     """Java 8's universal pack ships 20 .pack files that the app unpacks at
-    install time by executing the bundled arm64 bin/unpack200 — which fails
+    install time by executing the bundled arm64 bin/unpack200 â€” which fails
     on x86_64/Berberis devices. Pre-unpack them here at build time (JDK
     Pack200 API, present in JDK 8-17) and rewrite universal.tar.xz with
     plain .jar entries, so the runtime install needs no subprocess."""
@@ -1491,6 +1886,24 @@ def preunpack_java8(project: pathlib.Path) -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def add_mojo_elyby_license_notice(project: pathlib.Path) -> None:
+    """Bundle the license and attribution for the Ely.by skin URL behavior
+    adapted from MojoLauncher's LGPL-3.0 AuthType skin configuration."""
+    repo = pathlib.Path(__file__).resolve().parents[1]
+    pairs = [
+        (repo / "third_party/notices/MOJO_LAUNCHER_NOTICE.txt",
+         project / "assets/legal/MOJO_LAUNCHER_NOTICE.txt"),
+        (repo / "third_party/licenses/MojoLauncher-LGPL-3.0.txt",
+         project / "assets/legal/MojoLauncher-LGPL-3.0.txt"),
+    ]
+    for src, dst in pairs:
+        if not src.is_file():
+            sys.exit(f"FAIL: missing required third-party notice/license: {src}")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+    print("MojoLauncher LGPL-3.0 Ely.by skin attribution/license bundled")
+
+
 def retheme(res: pathlib.Path) -> None:
     for rel, mapping in (("values/colors.xml", DAY_COLORS),
                          ("values-night/colors.xml", NIGHT_COLORS)):
@@ -1538,6 +1951,7 @@ def main() -> None:
     add_local_ely_accounts(project)
     add_account_ui_handlers(project)
     polish_account_screen(project)
+    add_mojo_elyby_license_notice(project)
     rebrand_welcome_dialog(project)
     fix_jre_binpacks(project)
     preunpack_java8(project)
