@@ -791,8 +791,9 @@ ELYBY_SKIN_MANAGER_SMALI = r'''
 .method public run()V
     .locals 16
     :try_start_0
-    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->activity:Landroid/app/Activity;
-    iget-object v1, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->username:Ljava/lang/String;
+    move-object v15, p0
+    iget-object v0, v15, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->activity:Landroid/app/Activity;
+    iget-object v1, v15, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->username:Ljava/lang/String;
     new-instance v2, Ljava/lang/StringBuilder;
     const-string v3, "https://skinsystem.ely.by/skins/"
     invoke-direct {v2, v3}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
@@ -910,7 +911,8 @@ ELYBY_SKIN_MANAGER_SMALI = r'''
     const-string v2, "AndroidCraftElySkin"
     const-string v3, "Could not download Ely.by skin"
     invoke-static {v2, v3, v1}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
-    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->activity:Landroid/app/Activity;
+    move-object v15, p0
+    iget-object v0, v15, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->activity:Landroid/app/Activity;
     new-instance v2, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;
     const-string v3, "Could not download that Ely.by skin. Check the username and connection."
     invoke-direct {v2, v0, v3}, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;-><init>(Landroid/app/Activity;Ljava/lang/String;)V
@@ -1116,8 +1118,9 @@ ELY_SKIN_DOWNLOADER_SMALI = r'''
 .method public run()V
     .locals 16
     :try_start_0
-    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->activity:Landroid/app/Activity;
-    iget-object v1, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->username:Ljava/lang/String;
+    move-object v15, p0
+    iget-object v0, v15, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->activity:Landroid/app/Activity;
+    iget-object v1, v15, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->username:Ljava/lang/String;
     new-instance v2, Ljava/lang/StringBuilder;
     const-string v3, "https://skinsystem.ely.by/skins/"
     invoke-direct {v2, v3}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
@@ -1236,7 +1239,8 @@ ELY_SKIN_DOWNLOADER_SMALI = r'''
     const-string v2, "AndroidCraftElySkin"
     const-string v3, "Could not download Ely.by skin"
     invoke-static {v2, v3, v1}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
-    iget-object v0, p0, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->activity:Landroid/app/Activity;
+    move-object v15, p0
+    iget-object v0, v15, Lca/dnamobile/droidbridgelauncher/AndroidCraftElySkinDownload;->activity:Landroid/app/Activity;
     new-instance v2, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;
     const-string v3, "Could not download that Ely.by skin. Check the username and connection."
     invoke-direct {v2, v0, v3}, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;-><init>(Landroid/app/Activity;Ljava/lang/String;)V

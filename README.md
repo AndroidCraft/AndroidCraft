@@ -74,25 +74,24 @@ and launch straight into the game — no PC needed.
 
 ## Credits
 
-AndroidCraft stands on the shoulders of the Android Minecraft-launcher
-scene. Special thanks to:
+## Third party components, licenses and sources (when applicable)
 
-- **[Mojo Launcher](https://github.com/MojoLauncher/MojoLauncher)** —
-  credited for Android launcher account/profile UX and the Ely.by skin URL
-  behavior adapted from its `AuthType` implementation. MojoLauncher is
-  LGPL-3.0; this project includes that license at
-  [`third_party/licenses/MojoLauncher-LGPL-3.0.txt`](third_party/licenses/MojoLauncher-LGPL-3.0.txt)
-  and an in-app third-party notice. No Mojo OAuth client credentials are
-  reused; Ely.by skin fetching is separate from Ely.by OAuth sign-in.
-- **[PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)**
-  — the PojavLauncher team and contributors, whose work on running Java
-  Edition on Android (runtime patching, Caciocavallo/AWT bridging, LWJGL
-  layers) made launchers like this possible.
-- The upstream open-source projects bundled or referenced by the app —
-  including LWJGL, Mesa, ANGLE, Caciocavallo, Modrinth/CurseForge
-  metadata APIs, and the many modloader teams (Fabric, Forge, NeoForge,
-  Quilt, OptiFine, Babric, BTA). Bundled third-party notices ship inside
-  the app under its legal/notices screens.
+- [Mojo Launcher](https://github.com/MojoLauncher/MojoLauncher) (Android launcher account/profile UX and Ely.by skin URL behavior adapted from its `AuthType` skin configuration; no OAuth credentials reused): [GNU LGPLv3 License](https://github.com/MojoLauncher/MojoLauncher/blob/v3_openjdk/LICENSE) — copy included at [`third_party/licenses/MojoLauncher-LGPL-3.0.txt`](third_party/licenses/MojoLauncher-LGPL-3.0.txt) and in the app under `assets/legal/`.
+- [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher): [GNU LGPLv3 License](https://github.com/PojavLauncherTeam/PojavLauncher/blob/v3_openjdk/LICENSE)
+- Android Support Libraries: [Apache License 2.0](https://android.googlesource.com/platform/prebuilts/maven_repo/android/+/master/NOTICE.txt).
+- [Holy GL4ES](https://github.com/artdeell/gl4es_extra_extra/): [MIT License](https://github.com/ptitSeb/gl4es/blob/master/LICENSE).
+- [OpenJDK](https://github.com/PojavLauncherTeam/openjdk-multiarch-jdk8u): [GNU GPLv2 License](https://openjdk.java.net/legal/gplv2+ce.html).
+- [GLFW](https://github.com/MojoLauncher/glfw): [zlib license](https://github.com/MojoLauncher/glfw/blob/glfw34/LICENSE.md)
+- [SDL](https://github.com/MojoLauncher/MojoSDL): [zlib license](https://github.com/MojoLauncher/MojoSDL/blob/main/LICENSE.txt)
+- [LWJGL2-GLFW](https://github.com/MojoLauncher/lwjgl2-glfw): 3-Clause BSD license
+- [LWJGL3](https://github.com/LWJGL/lwjgl3): [BSD-3 License](https://github.com/LWJGL/lwjgl3/blob/master/LICENSE.md).
+- [mojoexec](https://github.com/MojoLauncher/mojoexec): [MIT License](https://github.com/MojoLauncher/mojoexec/blob/master/LICENSE)
+- [Mesa 3D Graphics Library](https://gitlab.freedesktop.org/mesa/mesa): [MIT License](https://docs.mesa3d.org/license.html).
+- [pro-grade](https://github.com/pro-grade/pro-grade) (Java sandboxing security manager): [Apache License 2.0](https://github.com/pro-grade/pro-grade/blob/master/LICENSE.txt).
+- [Authlib-Injector](https://github.com/yushijinhun/authlib-injector) (Used for authorisation via ely.by): [AGPL-3.0](https://github.com/yushijinhun/authlib-injector/blob/develop/LICENSE).
+- [alsoft](https://github.com/kcat/openal-soft/) (Audio output library): [GNU Library General Public License](https://github.com/kcat/openal-soft/blob/master/COPYING) and [Modified PFFFT](https://github.com/kcat/openal-soft/blob/master/LICENSE-pffft).
+- [oboe](https://github.com/google/oboe): [Apache License 2.0](https://github.com/google/oboe/blob/main/LICENSE).
+- Thanks to [Mineskin](https://mineskin.eu/) for providing Minecraft avatars.
 
 All trademarks belong to their respective owners. Please support the
 official game: [minecraft.net](https://www.minecraft.net).
