@@ -2432,6 +2432,107 @@ def set_default_favourites(project: pathlib.Path) -> None:
     print("modpack favourites reseeded: Pojavly Optimized + OptiDroid (Modrinth), none (CurseForge)")
 
 
+
+OUR_GITHUB = "https://github.com/AndroidCraft/AndroidCraft"
+
+
+def fix_github_play_links(project: pathlib.Path) -> None:
+    """Point the in-app GitHub link at the AndroidCraft repo and remove the
+    Google Play paths: the Settings "GitHub Repository" button (old
+    DNAMobileApplications repo), the Settings "Launcher updates" row
+    (summary text + button that ran the Play in-app-update flow), and the
+    Play Store listing opener / in-app-update entry points in LQ0/w
+    (no-oped, which also kills the startup auto-check)."""
+    smali = project / "smali"
+
+    def read(f: pathlib.Path) -> str:
+        return f.read_bytes().decode("utf-8", errors="surrogateescape")
+
+    def write(f: pathlib.Path, text: str) -> None:
+        f.write_bytes(text.encode("utf-8", errors="surrogateescape"))
+
+    # 1. Old GitHub repo URL (Settings button listener Ls0/z1).
+    hits = 0
+    for f in sorted(smali.rglob("*.smali")):
+        raw = read(f)
+        if "DNAMobileApplications/DroidBridgeLauncherOfficialGplay" not in raw:
+            continue
+        new = raw.replace(
+            "https://github.com/DNAMobileApplications/DroidBridgeLauncherOfficialGplay",
+            OUR_GITHUB)
+        new = new.replace("Unable to open DroidBridge GitHub repository",
+                          "Unable to open AndroidCraft GitHub repository")
+        write(f, new)
+        hits += 1
+    assert hits >= 1, "old GitHub repository URL not found"
+
+    # 2. Settings GitHub row subtitle literal.
+    hits = 0
+    for f in sorted(smali.rglob("*.smali")):
+        raw = read(f)
+        if "View the official DroidBridge Launcher source code on GitHub." not in raw:
+            continue
+        write(f, raw.replace(
+            "View the official DroidBridge Launcher source code on GitHub.",
+            "View the official AndroidCraft source code on GitHub."))
+        hits += 1
+    assert hits >= 1, "GitHub row subtitle not found"
+
+    # 3. Settings "Launcher updates" summary string.
+    strings = project / "res" / "values" / "strings.xml"
+    raw = strings.read_text(encoding="utf-8")
+    new = raw.replace("Check Google Play for AndroidCraft updates.",
+                      "Check GitHub for AndroidCraft updates.")
+    new = new.replace("Check Google Play for DroidBridge updates.",
+                      "Check GitHub for AndroidCraft updates.")
+    assert new != raw, "launcher_updates_summary text not found"
+    strings.write_text(new, encoding="utf-8")
+
+    # 4. "Check for updates" button (Ls0/a2): was Google Play in-app update;
+    # now opens our GitHub repo in the browser.
+    hits = 0
+    for f in sorted(smali.rglob("*.smali")):
+        raw = read(f)
+        if '"Checking Google Play for updates..."' not in raw:
+            continue
+        new = raw.replace('"Checking Google Play for updates..."',
+                          '"Opening AndroidCraft on GitHub..."')
+        old_invoke = "    invoke-static {v1, v14}, LQ0/w;->l(Landroid/app/Activity;Z)V\n"
+        assert new.count(old_invoke) == 1, f"Play update invoke not unique in {f}"
+        new = new.replace(old_invoke,
+                          f'    const-string v2, "{OUR_GITHUB}"\n'
+                          "\n"
+                          "    invoke-static {v1, v2}, LE1/a;->E(Landroid/content/Context;Ljava/lang/String;)Z\n")
+        write(f, new)
+        hits += 1
+    assert hits >= 1, "Google Play updates button not found"
+
+    # 5. No-op the Play entry points in LQ0/w: X(Activity) opens the Play
+    # Store listing; l(Activity,Z) runs the Play in-app-update flow (also
+    # used by the startup auto-check).
+    target = None
+    for f in sorted(smali.rglob("*.smali")):
+        head = read(f)[:400]
+        if "LQ0/w;" in head and ".class" in head:
+            target = f
+            break
+    assert target is not None, "LQ0/w class not found"
+    lines = read(target).splitlines(keepends=True)
+    for sig in (".method public static X(Landroid/app/Activity;)V",
+                ".method public static l(Landroid/app/Activity;Z)V"):
+        start = next((i for i, ln in enumerate(lines) if ln.strip() == sig), -1)
+        assert start >= 0, f"{sig} not found in LQ0/w"
+        end = next(i for i in range(start, len(lines))
+                   if lines[i].strip() == ".end method")
+        locals_line = lines[start + 1]
+        assert locals_line.strip().startswith(".locals"), locals_line
+        lines[start:end] = [lines[start], locals_line, "\n",
+                            "    return-void\n", "\n"]
+    write(target, "".join(lines))
+    print("GitHub link -> AndroidCraft repo; Google Play update/store entry "
+          "points removed (Settings row opens GitHub, LQ0/w X/l no-oped)")
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit("usage: apply_rebrand.py <private-checkout>")
@@ -2464,6 +2565,7 @@ def main() -> None:
     add_abi_stubs(project)
     add_copper_migration(project)
     rebrand_welcome_dialog(project)
+    fix_github_play_links(project)
     fix_jre_binpacks(project)
     preunpack_java8(project)
     fix_broken_drawables(project)
