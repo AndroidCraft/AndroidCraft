@@ -905,6 +905,8 @@ ELYBY_SKIN_MANAGER_SMALI = r'''
     new-instance v10, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;
     invoke-direct {v10, v0, v9}, Lca/dnamobile/droidbridgelauncher/AndroidCraftSkinRefresh;-><init>(Landroid/app/Activity;Ljava/lang/String;)V
     invoke-virtual {v0, v10}, Landroid/app/Activity;->runOnUiThread(Ljava/lang/Runnable;)V
+    return-void
+    :try_end_0
     :catch_0
     move-exception v1
     const-string v2, "AndroidCraftElySkin"

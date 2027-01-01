@@ -1,107 +1,108 @@
-# AndroidCraft
+<H1 align="center">AndroidCraft</H1>
 
-**AndroidCraft** is a Minecraft: Java Edition launcher for Android. Create
-separate game instances for every version and mod setup you use, install
-loaders and modpacks from inside the app, tweak renderers and controls,
-and launch straight into the game — no PC needed.
+<img src="./branding/androidcraft_icon.png" align="left" width="150" height="150" alt="AndroidCraft logo">
 
-> AndroidCraft is a third-party launcher and is not affiliated with Mojang
-> or Microsoft. Minecraft: Java Edition is required and must be owned
-> under your own Microsoft account. Game downloads come from official
-> sources / the providers you choose in the launcher.
+![GitHub commit activity](https://img.shields.io/github/commit-activity/m/AndroidCraft/AndroidCraft)
+![GitHub Downloads](https://img.shields.io/github/downloads/AndroidCraft/AndroidCraft/total)
+![Platform](https://img.shields.io/badge/platform-Android-green)
+![Min SDK](https://img.shields.io/badge/minSdk-26-blue)
+![Android CI](https://github.com/AndroidCraft/AndroidCraft/actions/workflows/build.yml/badge.svg)
+[![Discord](https://img.shields.io/discord/1355213558631366897?color=5865F2&logo=discord&logoColor=white&label=&style=flat)](https://discord.gg/j8GTQv3YvY)
+[![CurseForge](https://img.shields.io/badge/curseforge-maxjubayeryt-orange?logo=curseforge)](https://www.curseforge.com/members/maxjubayeryt/projects)
+[![Modrinth](https://img.shields.io/badge/modrinth-maxjubayeryt-green?logo=modrinth)](https://modrinth.com/user/maxjubayeryt)
 
-<img src="branding/androidcraft_icon.png" alt="AndroidCraft" width="128">
+* AndroidCraft is a launcher, based on [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher) runtime work and [MojoLauncher](https://github.com/MojoLauncher/MojoLauncher) account/profile ideas, that allows you to play Minecraft: Java Edition on your Android device!
+
+* It can run almost every version of Minecraft, allowing you to use .jar only installers to install modloaders such as [Forge](https://files.minecraftforge.net/) and [Fabric](http://fabricmc.net/) and mods like [OptiFine](https://optifine.net).
+
+<br clear="left">
+
+## Navigation
+- [Introduction](#introduction)
+- [Getting AndroidCraft](#getting-androidcraft)
+- [Features](#features)
+- [Building](#building)
+- [Current roadmap](#current-roadmap)
+- [License](#license)
+- [Contributing](#contributing)
+- [Credits & Third party components and their licenses](#credits--third-party-components-and-their-licenses-if-available)
+
+## Introduction
+* AndroidCraft is a Minecraft: Java Edition launcher for Android based on [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher) runtime technology, with a MojoLauncher-inspired account/profile manager.
+* This launcher can launch Minecraft versions from old betas to current releases and snapshots, each in its own instance.
+* Modding via Forge, Fabric, NeoForge, Quilt and OptiFine is supported.
+
+## Getting AndroidCraft
+
+You can get AndroidCraft via:
+
+1. The prebuilt APK from the [releases section](https://github.com/AndroidCraft/AndroidCraft/releases) when available.
+
+2. Early builds from [GitHub Actions](https://github.com/AndroidCraft/AndroidCraft/actions): open the latest successful `Build AndroidCraft` run and download the `AndroidCraft-1.0.0-debug` artifact, then allow installs from your browser/files app.
+
+3. [Building](#building) from source.
 
 ## Features
 
-- **Multiple instances** — keep different Minecraft versions, loaders,
-  mods and settings in separate instances, switch between them in one tap,
-  and back up or restore whole instances.
-- **Version & loader installs** — vanilla releases and snapshots, plus
-  **Fabric, Forge, NeoForge, Quilt, OptiFine, Babric, BTA** and more,
-  installed with a guided, in-app installer.
-- **Modpacks & content browser** — browse and install modpacks, mods,
-  resource packs, shaders and worlds from **Modrinth** and **CurseForge**,
-  with one-tap updates when new versions land.
-- **Microsoft account sign-in** — secure XBL/XSTS authentication so you
-  launch with a legitimately owned copy of the game.
-- **Offline accounts** — create local offline profiles with any username
-  and play with **no Microsoft sign-in required** (sign-in is only needed
-  for online/premium servers). Like Mojo Launcher's local accounts.
-- **Skin manager** — import a local PNG for the active offline profile, or
-  add an Ely.by username to download and apply its skin from
-  `https://skinsystem.ely.by/skins/<username>.png`. Microsoft accounts keep
-  their official skin/cape handling. Ely.by online OAuth login is separate;
-  this option manages Ely.by skins and a local profile.
-- **Bundled Java runtimes** — Java 8, 17, 21 and 25 included, installed
-  on first launch; the right runtime is picked per game version.
-- **Renderers & performance** — OpenGL and Vulkan renderer options
-  (Mesa, ANGLE, Turnip/Adreno driver plugins and more), LWJGL
-  compatibility layers, and performance profiles to balance visuals
-  against battery and frame rate.
-- **Touch + gamepad controls** — fully customizable on-screen touch
-  controls (joystick, buttons, layouts for Java/Bedrock-style play),
-  gamepad mapping and remapping, mouse/keyboard support, and a
-  hide-cursor option.
-- **Run any .jar** — launch trusted Java `.jar` files with the bundled
-  runtime, not just Minecraft.
-- **Capture & record** — screenshots to your gallery, an in-game menu
-  (pause, settings, controls, logs), and screen recording while you play.
-- **Skins, accessibility & themes** — browse/apply skins, text-to-speech
-  and orientation options, dual-screen support on capable devices, and a
-  fresh light-green Material You theme.
-- **Offline friendly** — after setup, your instances keep working with no
-  connection; logs and diagnostics are saved from inside the app.
+- **Instances** — separate Minecraft versions, loaders, mods and settings per instance, with backups.
+- **Version & loader installs** — vanilla, Fabric, Forge, NeoForge, Quilt, OptiFine, Babric and BTA installs.
+- **Content browser** — modpacks, mods, resource packs, shaders and worlds from Modrinth and CurseForge, with mrpack/zip import.
+- **Accounts & profiles** — add offline profiles with no Microsoft sign-in, switch between saved profiles, and optionally sign in with Microsoft for online play.
+- **Skin manager** — import a skin PNG for an offline profile, or fetch an Ely.by skin by username from `https://skinsystem.ely.by/skins/<username>.png`.
+- **Bundled Java runtimes** — Java 8, 17, 21 and 25, installed on first launch.
+- **Renderers & performance** — OpenGL/Vulkan renderers (Mesa, ANGLE, Turnip and related plugins), LWJGL layers and performance profiles.
+- **Controls** — customizable touch controls, gamepad mapping, mouse/keyboard support, screenshots and recording.
+- **Run any .jar** — launch trusted Java `.jar` files with the bundled runtime.
 
-## Requirements
+Microsoft sign-in is optional for offline profiles. Online Minecraft services may require a Microsoft account that owns Java Edition.
 
-- Android 8.0 (API 26) or newer, 64-bit (arm64) device
-- At least ~1 GB free storage for the first-time component install
-  (Java runtimes, libraries, game files)
-- Microsoft sign-in is optional for offline profiles; online Minecraft
-  services may require a Microsoft account that owns Java Edition.
-- Internet is needed for downloads, updates, and Ely.by skin fetching.
+## Building
 
-## Install
+Builds run entirely in GitHub Actions (`.github/workflows/build.yml`):
 
-1. Download the latest `AndroidCraft-*-debug.apk` from the
-   [Actions artifacts](.github/workflows/build.yml) (or your release
-   channel) and allow installs from your browser/files app.
-2. Open AndroidCraft and let the first-launch setup finish — it installs
-   the Java runtimes and support components.
-3. Add an offline profile (or optionally sign in with Microsoft), pick a
-   version, and hit play.
+* The private app source is checked out in CI with the `CODEACCESS` secret.
+* The rebrand patches in [`patches/`](patches) and branding in [`branding/`](branding) are applied.
+* Java 8's Pack200 files are pre-unpacked, the APK is rebuilt with Apktool, zipaligned, debug-signed, and uploaded as a workflow artifact.
 
-## Credits
+Push to `main` or run the workflow manually. The CI APK is debug-signed with an ephemeral key — not a Play Store release signature, and not interchangeable with any other developer signature.
+
+## Current roadmap
+- [x] Instance system
+- [x] Modpack/mod content browser & import
+- [x] Offline accounts without Microsoft sign-in
+- [x] Account & skin manager (PNG import + Ely.by skin fetching)
+- [x] Microsoft sign-in as an optional online account
+- [ ] Ely.by OAuth sign-in (needs AndroidCraft's own Ely.by OAuth registration)
+- [ ] Modpack management tool
+- [ ] MMC-compatible instance import
+
+## Known Issues
+- Alpha/beta versions may have input or rendering glitches on some devices.
+- Some physical mice may have very slow mouse speed.
+- On some GL4ES setups, large texture atlases may be distorted (resulting in stretched/blocky textures in modpacks).
+- Probably more, that's why we have a bug tracker ;)
+
+## License
+- Derived components keep their upstream licenses listed under Credits. MojoLauncher's LGPL-3.0 text used by this project is included at [`third_party/licenses/MojoLauncher-LGPL-3.0.txt`](third_party/licenses/MojoLauncher-LGPL-3.0.txt).
+
+## Contributing
+Contributions are welcome! We appreciate any type of contribution, not only code. For example, you can help the wiki shape up.
+
+Any code change to this repository should be submitted as a pull request. The description should explain what the code does and give steps to execute it.
 
 ## Third party components, licenses and sources (when applicable)
-
-- [Mojo Launcher](https://github.com/MojoLauncher/MojoLauncher) (Android launcher account/profile UX and Ely.by skin URL behavior adapted from its `AuthType` skin configuration; no OAuth credentials reused): [GNU LGPLv3 License](https://github.com/MojoLauncher/MojoLauncher/blob/v3_openjdk/LICENSE) — copy included at [`third_party/licenses/MojoLauncher-LGPL-3.0.txt`](third_party/licenses/MojoLauncher-LGPL-3.0.txt) and in the app under `assets/legal/`.
+- [Mojo Launcher](https://github.com/MojoLauncher/MojoLauncher) (account/profile UX; Ely.by skin URL behavior adapted from its `AuthType` skin configuration — no OAuth credentials reused): [GNU LGPLv3 License](https://github.com/MojoLauncher/MojoLauncher/blob/v3_openjdk/LICENSE) — copy included at [`third_party/licenses/MojoLauncher-LGPL-3.0.txt`](third_party/licenses/MojoLauncher-LGPL-3.0.txt) and in the app under `assets/legal/`.
 - [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher): [GNU LGPLv3 License](https://github.com/PojavLauncherTeam/PojavLauncher/blob/v3_openjdk/LICENSE)
 - Android Support Libraries: [Apache License 2.0](https://android.googlesource.com/platform/prebuilts/maven_repo/android/+/master/NOTICE.txt).
 - [Holy GL4ES](https://github.com/artdeell/gl4es_extra_extra/): [MIT License](https://github.com/ptitSeb/gl4es/blob/master/LICENSE).
 - [OpenJDK](https://github.com/PojavLauncherTeam/openjdk-multiarch-jdk8u): [GNU GPLv2 License](https://openjdk.java.net/legal/gplv2+ce.html).
 - [GLFW](https://github.com/MojoLauncher/glfw): [zlib license](https://github.com/MojoLauncher/glfw/blob/glfw34/LICENSE.md)
 - [SDL](https://github.com/MojoLauncher/MojoSDL): [zlib license](https://github.com/MojoLauncher/MojoSDL/blob/main/LICENSE.txt)
-- [LWJGL2-GLFW](https://github.com/MojoLauncher/lwjgl2-glfw): 3-Clause BSD license
 - [LWJGL3](https://github.com/LWJGL/lwjgl3): [BSD-3 License](https://github.com/LWJGL/lwjgl3/blob/master/LICENSE.md).
-- [mojoexec](https://github.com/MojoLauncher/mojoexec): [MIT License](https://github.com/MojoLauncher/mojoexec/blob/master/LICENSE)
 - [Mesa 3D Graphics Library](https://gitlab.freedesktop.org/mesa/mesa): [MIT License](https://docs.mesa3d.org/license.html).
 - [pro-grade](https://github.com/pro-grade/pro-grade) (Java sandboxing security manager): [Apache License 2.0](https://github.com/pro-grade/pro-grade/blob/master/LICENSE.txt).
-- [Authlib-Injector](https://github.com/yushijinhun/authlib-injector) (Used for authorisation via ely.by): [AGPL-3.0](https://github.com/yushijinhun/authlib-injector/blob/develop/LICENSE).
+- [Authlib-Injector](https://github.com/yushijinhun/authlib-injector) (Bundled for authorisation via ely.by-style servers): [AGPL-3.0](https://github.com/yushijinhun/authlib-injector/blob/develop/LICENSE).
 - [alsoft](https://github.com/kcat/openal-soft/) (Audio output library): [GNU Library General Public License](https://github.com/kcat/openal-soft/blob/master/COPYING) and [Modified PFFFT](https://github.com/kcat/openal-soft/blob/master/LICENSE-pffft).
-- [oboe](https://github.com/google/oboe): [Apache License 2.0](https://github.com/google/oboe/blob/main/LICENSE).
 - Thanks to [Mineskin](https://mineskin.eu/) for providing Minecraft avatars.
 
-All trademarks belong to their respective owners. Please support the
-official game: [minecraft.net](https://www.minecraft.net).
-
-## Building
-
-Builds run entirely in GitHub Actions (`.github/workflows/build.yml`):
-the private app source is checked out in CI with the `CODEACCESS` secret,
-the rebrand patches in [`patches/`](patches) and branding in
-[`branding/`](branding) are applied, the APK is rebuilt with Apktool and
-uploaded as a workflow artifact. Push to `main` or run the workflow
-manually. Note the CI APK is debug-signed with an ephemeral key — it is
-not a Play Store release signature.
+All trademarks belong to their respective owners. Please support the official game: [minecraft.net](https://www.minecraft.net).
