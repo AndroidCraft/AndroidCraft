@@ -2374,6 +2374,64 @@ def add_abi_stubs(project: pathlib.Path) -> None:
     print(f"ABI stubs added: {made} files for x86_64/armeabi-v7a/x86 (arm64-v8a unchanged)")
 
 
+
+def set_default_favourites(project: pathlib.Path) -> None:
+    """Replace the seeded Modrinth modpack favourites (OptiMobile +
+    Vulkan Droid) with Pojavly Optimized + Optidroid, empty the CurseForge
+    seed list, and bump the initialized_ prefs key so existing installs
+    re-seed instead of keeping the old defaults."""
+    target = None
+    for f in sorted((project / "smali").rglob("*.smali")):
+        text = f.read_text(encoding="utf-8", errors="surrogateescape")
+        if ".method public static R1(Landroid/content/Context;LN0/h;)Ljava/util/ArrayList;" in text:
+            target = f
+            break
+    assert target is not None, "LN0/n R1 favourites method not found"
+    lines = target.read_text(encoding="utf-8", errors="surrogateescape").splitlines(keepends=True)
+    start = next(i for i, ln in enumerate(lines)
+                 if ln.strip() == ".method public static R1(Landroid/content/Context;LN0/h;)Ljava/util/ArrayList;")
+    end = next(i for i in range(start, len(lines)) if lines[i].strip() == ".end method")
+    block = lines[start:end]
+
+    def find(stripped, lo=0):
+        return next((i for i in range(lo, len(block)) if block[i].strip() == stripped), -1)
+
+    # Bump the initialized flag key so existing installs re-seed.
+    init_idx = next((i for i, ln in enumerate(block) if '"initialized_"' in ln), -1)
+    assert init_idx >= 0, "initialized_ key not found in R1"
+    block[init_idx] = block[init_idx].replace('"initialized_"', '"initialized_androidcraft2_"')
+
+    cf_if = find("if-ne p1, v6, :cond_1")
+    cf_goto = next((i for i in range(cf_if + 1, len(block)) if block[i].strip() == "goto :goto_0"), -1)
+    mod_label = find(":cond_1", cf_goto)
+    goto0_label = find(":goto_0", mod_label)
+    assert cf_if >= 0 and cf_goto > cf_if and mod_label > cf_goto and goto0_label > mod_label, \
+        "R1 seed branches not located"
+
+    new_entries = []
+    for key, pid, slug, title in (
+        ("id:ol78gK3X", "ol78gK3X", "pojavly-optimized", "Pojavly Optimized"),
+        ("id:oNjvz4uE", "oNjvz4uE", "optidroid", "OptiDroid"),
+    ):
+        new_entries += [
+            "    new-instance v6, LN0/t;\n",
+            f'    const-string v9, "{key}"\n',
+            f'    const-string v10, "{pid}"\n',
+            f'    const-string v11, "{slug}"\n',
+            f'    const-string v12, "{title}"\n',
+            "    invoke-direct {v6, v9, v10, v11, v12}, LN0/t;-><init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V\n",
+            "    invoke-virtual {v4, v6}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z\n",
+            "\n",
+        ]
+    # Replace Modrinth branch body, then drop the CurseForge branch body.
+    block[mod_label + 1:goto0_label] = new_entries
+    cf_goto = next((i for i in range(cf_if + 1, len(block)) if block[i].strip() == "goto :goto_0"), -1)
+    del block[cf_if + 1:cf_goto]
+    lines[start:end] = block
+    target.write_text("".join(lines), encoding="utf-8", errors="surrogateescape")
+    print("modpack favourites reseeded: Pojavly Optimized + OptiDroid (Modrinth), none (CurseForge)")
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit("usage: apply_rebrand.py <private-checkout>")
@@ -2402,6 +2460,7 @@ def main() -> None:
     add_account_ui_handlers(project)
     polish_account_screen(project)
     add_mojo_elyby_license_notice(project)
+    set_default_favourites(project)
     add_abi_stubs(project)
     add_copper_migration(project)
     rebrand_welcome_dialog(project)
