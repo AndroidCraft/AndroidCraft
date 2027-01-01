@@ -1,6 +1,6 @@
 <H1 align="center">AndroidCraft</H1>
 
-<img src="./branding/androidcraft_icon.png" align="left" width="150" height="150" alt="AndroidCraft logo">
+<img src="./branding/androidcraft_logo_transparent.png" align="left" width="150" height="150" alt="AndroidCraft logo">
 
 ![GitHub commit activity](https://img.shields.io/github/commit-activity/m/AndroidCraft/AndroidCraft)
 ![GitHub Downloads](https://img.shields.io/github/downloads/AndroidCraft/AndroidCraft/total)
